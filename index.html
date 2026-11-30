@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#177e89">
+<title>国际货代报价软件</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23177e89'/%3E%3Cpath d='M7 15l5-7 5 7H7z' fill='white'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="xlsx.full.min.js"></script>
+<style>
+:root{
+  --side:#142833; --side-2:#1d3844; --side-text:#c4d4db; --side-active:#ffffff;
+  --bg:#f2f4f6; --panel:#ffffff; --border:#d9e1e6; --border-2:#e7edf0;
+  --ink:#1b2830; --ink-2:#5b6b73; --ink-3:#8496a0;
+  --accent:#177e89; --accent-d:#0f5d66; --accent-soft:#e3f1f2;
+  --danger:#b3402f; --danger-soft:#fbeae7; --ok:#2f7d4f; --ok-soft:#e7f3eb;
+  --warn:#9a6b16; --warn-soft:#f7eedb;
+  --radius:10px; --radius-s:7px;
+  --shadow:0 1px 3px rgba(20,40,51,.10);
+  font-size:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.55;
+}
+button{font-family:inherit}
+input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
+a{color:var(--accent)}
+
+/* ===== 布局 ===== */
+.app{display:flex;min-height:100vh}
+.side{width:218px;background:var(--side);color:var(--side-text);display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;z-index:30}
+.side-logo{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.side-logo .t1{color:#fff;font-weight:700;font-size:16px;letter-spacing:.5px}
+.side-logo .t2{color:var(--ink-3);font-size:12px;margin-top:3px}
+.nav{padding:10px 10px;display:flex;flex-direction:column;gap:2px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--side-text);cursor:pointer;border:0;background:transparent;width:100%;text-align:left;font-size:14px}
+.nav-item svg{width:18px;height:18px;flex:none}
+.nav-item:hover{background:var(--side-2);color:#fff}
+.nav-item.active{background:var(--accent);color:#fff}
+.side-foot{margin-top:auto;padding:14px 18px;font-size:12px;color:var(--ink-3);border-top:1px solid rgba(255,255,255,.08)}
+.main{flex:1;margin-left:218px;padding:24px 28px 60px;min-width:0}
+.topbar{display:flex;align-items:baseline;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.topbar h1{font-size:20px;font-weight:700}
+.topbar .sub{color:var(--ink-2);font-size:13px}
+
+/* ===== 组件 ===== */
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:18px}
+.panel h2{font-size:15px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:#fff;color:var(--ink);border-radius:var(--radius-s);padding:8px 14px;cursor:pointer;font-size:14px;white-space:nowrap}
+.btn:hover{background:#f5f8f9}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-d)}
+.btn-danger{background:#fff;border-color:var(--danger);color:var(--danger)}
+.btn-danger:hover{background:var(--danger-soft)}
+.btn-ghost{border-color:transparent;background:transparent;color:var(--accent)}
+.btn-sm{padding:5px 10px;font-size:13px;border-radius:6px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:13px;color:var(--ink-2)}
+.input,select.input,textarea.input{border:1px solid var(--border);border-radius:var(--radius-s);padding:8px 10px;background:#fff;width:100%}
+.input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+textarea.input{resize:vertical;min-height:60px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row .field{flex:1;min-width:130px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:20px;font-size:12px;background:var(--border-2);color:var(--ink-2)}
+.badge.accent{background:var(--accent-soft);color:var(--accent-d)}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.danger{background:var(--danger-soft);color:var(--danger)}
+.muted{color:var(--ink-2)}
+.small{font-size:12px}
+/* 费率结构化分行 */
+.rate-cell{vertical-align:top}
+.rate-list{display:flex;flex-direction:column;gap:6px;min-width:170px}
+.rl{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;line-height:1.4}
+.rl-tag{color:var(--ink-2);white-space:nowrap;font-size:12.5px}
+.rl-val{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.right{text-align:right}
+.nowrap{white-space:nowrap}
+
+table.grid{width:100%;border-collapse:collapse;font-size:13.5px}
+table.grid th{text-align:left;color:var(--ink-2);font-weight:600;font-size:12.5px;padding:9px 10px;border-bottom:1px solid var(--border);background:#fafbfc}
+table.grid td{padding:9px 10px;border-bottom:1px solid var(--border-2);vertical-align:middle}
+table.grid tr:hover td{background:#f7fafb}
+table.grid .num{text-align:right;font-variant-numeric:tabular-nums}
+
+/* 拖拽区 */
+.dropzone{border:2px dashed var(--border);border-radius:var(--radius);padding:34px 20px;text-align:center;color:var(--ink-2);cursor:pointer;transition:.15s;background:#fcfdfd}
+.dropzone.hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-d)}
+.dropzone .big{font-size:15px;color:var(--ink);margin-bottom:6px}
+
+/* 弹窗 */
+.modal-mask{position:fixed;inset:0;background:rgba(20,40,51,.45);display:none;align-items:flex-start;justify-content:center;padding:40px 20px;z-index:50;overflow:auto}
+.modal-mask.open{display:flex}
+.modal{background:#fff;border-radius:var(--radius);width:760px;max-width:100%;box-shadow:0 12px 40px rgba(0,0,0,.2);overflow:hidden}
+.modal-head{padding:16px 20px;border-bottom:1px solid var(--border-2);display:flex;justify-content:space-between;align-items:center}
+.modal-head h3{font-size:16px}
+.modal-body{padding:20px;max-height:65vh;overflow:auto}
+.modal-foot{padding:14px 20px;border-top:1px solid var(--border-2);display:flex;justify-content:flex-end;gap:10px}
+.x-close{border:0;background:none;font-size:20px;cursor:pointer;color:var(--ink-2);line-height:1}
+
+/* toast */
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast-item{background:var(--side);color:#fff;padding:10px 18px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);font-size:13.5px;animation:tin .18s ease}
+.toast-item.err{background:var(--danger)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* 空态 */
+.empty{padding:36px 10px;text-align:center;color:var(--ink-3)}
+.empty .big{font-size:15px;color:var(--ink-2);margin-bottom:4px}
+
+/* 报价单条目 */
+.quote-item{border:1px solid var(--border-2);border-radius:var(--radius-s);padding:12px 14px;margin-bottom:10px;background:#fff}
+.kv{display:flex;gap:6px;flex-wrap:wrap}
+.kv b{font-weight:600}
+.tag-input{width:90px}
+.hint{font-size:12.5px;color:var(--ink-3);margin-top:6px}
+.checkbox{width:16px;height:16px;accent-color:var(--accent)}
+.steps{display:flex;gap:0;margin:10px 0}
+.steps .step{flex:1;text-align:center;font-size:12.5px;color:var(--ink-3);position:relative;padding-top:18px}
+.steps .step::before{content:"";position:absolute;top:6px;left:50%;width:10px;height:10px;border-radius:50%;background:var(--border)}
+.steps .step.on{color:var(--accent-d)}
+.steps .step.on::before{background:var(--accent)}
+@media print{
+  .side,.no-print,#toast,.modal-mask{display:none!important}
+  .main{margin:0;padding:0}
+  .panel{box-shadow:none;border:none;padding:8px 0}
+  .cost-col{display:none}
+}
+@media (max-width:860px){
+  .side{position:static;width:100%;flex-direction:row;overflow-x:auto;align-items:center}
+  .app{flex-direction:column}
+  .main{margin-left:0;padding:18px}
+  .side-logo{flex:none;padding:10px 12px;border-bottom:none}
+  .side-logo .t2{display:none}
+  .nav{flex-direction:row;flex:1;overflow-x:auto}
+  .nav-item{white-space:nowrap;flex:none}
+  .grid-2,.grid-3{grid-template-columns:1fr}
+  input,select,textarea{font-size:16px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="side-logo">
+      <div class="t1">货代报价管家</div>
+      <div class="t2">国际集运 · 多渠道比价</div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">本地运行 · 数据保存在本机浏览器</div>
+  </aside>
+  <main class="main" id="main"></main>
+</div>
+
+<div class="modal-mask" id="modalMask"><div class="modal" id="modalBox"></div></div>
+<div id="toast"></div>
+
+<script>
+
+
+/* ================= 工具 ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const uid = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtMoney = n => (n==null||isNaN(n)) ? '—' : '¥' + Number(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const num = v => { const x = parseFloat(String(v).replace(/[^\d.\-]/g,'')); return isNaN(x)?null:x; };
+// 严格取数：仅纯数字单元格计为价格，避免把表头/条款里的标题文字抠成价格
+const strictNum = v => { const s=String(v==null?'':v).trim(); if(!/^-?\d+(?:\.\d+)?$/.test(s)) return null; const n=parseFloat(s); return isNaN(n)?null:n; };
+const today = () => { const d=new Date(); const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; };
+
+function toast(msg, type){
+  const el = document.createElement('div');
+  el.className = 'toast-item' + (type==='err'?' err':'');
+  el.textContent = msg;
+  $('#toast').appendChild(el);
+  setTimeout(()=>el.remove(), 2600);
+}
+
+/* ================= IndexedDB 本地存储 ================= */
+const dbp = new Promise((resolve,reject)=>{
+  const req = indexedDB.open('quote-app', 1);
+  req.onupgradeneeded = e => {
+    const d = e.target.result;
+    if(!d.objectStoreNames.contains('records')) d.createObjectStore('records',{keyPath:'id'});
+    if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta',{keyPath:'key'});
+  };
+  req.onsuccess = () => resolve(req.result);
+  req.onerror = () => reject(req.error);
+});
+async function idb(store, mode, fn){
+  const db = await dbp;
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction(store, mode);
+    const s = tx.objectStore(store);
+    const r = fn(s);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+const Store = {
+  async all(){ try{ return await idb('records','readonly',s=>s.getAll()) || []; }catch(e){ return []; } },
+  async put(rec){ return idb('records','readwrite',s=>s.put(rec)); },
+  async bulkPut(list){ const db=await dbp; return new Promise((res,rej)=>{ const tx=db.transaction('records','readwrite'); const s=tx.objectStore('records'); list.forEach(r=>s.put(r)); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); },
+  async del(id){ return idb('records','readwrite',s=>s.delete(id)); },
+  async clear(){ return idb('records','readwrite',s=>s.clear()); },
+  async getMeta(key){ const v=await idb('meta','readonly',s=>s.get(key)); return v?v.value:null; },
+  async setMeta(key,val){ return idb('meta','readwrite',s=>s.put({key,value:val})); }
+};
+
+/* ================= 全局状态 ================= */
+const state = {
+  records: [],          // 全部报价记录
+  view: 'library',
+  compare: { country:'', weight:'', company:'' },
+  quote: { customer:'', date:today(), remark:'', items:[] },
+  pendingRows: [],      // 导入预览行
+  pendingSource: '',
+  pendingFile: null,    // 待识别的报价文件
+  undoStack: []         // 导入前报价快照栈，用于撤回上一次导入
+};
+
+/* ================= 费率计算 ================= */
+// 首重续重：首重 firstWeight kg 收 firstPrice；超出部分按 stepWeight kg 为一档，每档 stepPrice
+function calcStep(rec, w){
+  if(w==null||w<=0) return null;
+  if(rec.firstPrice==null||rec.firstPrice==='') return null;
+  const fp=Number(rec.firstPrice), sp=Number(rec.stepPrice);
+  const fw=Number(rec.firstWeight), sw=Number(rec.stepWeight);
+  if(isNaN(fp)) return null;
+  if(w <= fw) return +fp.toFixed(2);
+  if(rec.stepPrice==null||rec.stepPrice===''||isNaN(sp)||isNaN(sw)||sw<=0) return null;
+  const units = Math.ceil((w - fw) / sw);
+  return +(fp + units * sp).toFixed(2);
+}
+// 阶梯单价：命中区间 min<=w<=max，按 kg 单价
+function calcTier(rec, w){
+  if(w==null||w<=0) return null;
+  const t = (rec.tiers||[]).find(t => t.price!=null && t.price!=='' && w>=Number(t.min) && (t.max==null||t.max===''||w<=Number(t.max)));
+  return t ? +(Number(t.price) * w).toFixed(2) : null;
+}
+function calcPrice(rec, w){
+  if(w==null||w<=0) return null;
+  const s = calcStep(rec, w);
+  const t = calcTier(rec, w);
+  const tiers = (rec.tiers||[]).filter(x=>x.price!=null && x.price!=='');
+  if(tiers.length){
+    const firstMin = Math.min(...tiers.map(x=>x.min));
+    if(w>=firstMin && t!=null) return t;   // 达到大货重量段，走段单价
+    if(s!=null) return s;
+    return t;
+  }
+  return s!=null ? s : t;
+}
+// 计价拆解：返回总价、标称单价(¥/kg)、实际均价(¥/kg)、计价方式与算式
+function priceBreakdown(rec, w){
+  if(w==null||w<=0) return null;
+  const tiers=(rec.tiers||[]).filter(x=>x.price!=null&&x.price!=='');
+  const t=tiers.find(x=> w>=Number(x.min) && (x.max==null||x.max===''||w<=Number(x.max)));
+  if(t){
+    const total=+(Number(t.price)*w).toFixed(2);
+    return { total, perKg:+(total/w).toFixed(2), unitPrice:+Number(t.price).toFixed(2),
+      method:'tier', methodLabel:'段单价×重量', formula:`段单价 ¥${t.price}/kg × ${w}kg` };
+  }
+  if(rec.firstPrice!=null&&rec.firstPrice!==''){
+    const fp=Number(rec.firstPrice), sp=Number(rec.stepPrice), fw=Number(rec.firstWeight), sw=Number(rec.stepWeight);
+    if(isNaN(fp)) return null;
+    let total, units=0, formula, unitPrice=null;
+    if(w<=fw){
+      total=fp; formula=`首重 ${fw}kg ${fmtMoney(fp)}（未超首重）`;
+    } else if(!(sp==null||sp===''||isNaN(sp)||isNaN(sw)||sw<=0)){
+      units=Math.ceil((w-fw)/sw);
+      total=+(fp+units*sp).toFixed(2);
+      unitPrice=+(sp/sw).toFixed(2);
+      formula=`首重 ${fw}kg ${fmtMoney(fp)} ＋ 续重 ${units} 档 × ${sw}kg ${fmtMoney(sp)}`;
+    } else return null;
+    return { total, perKg:+(total/w).toFixed(2), unitPrice, method:'step', methodLabel:'首重+续重', formula };
+  }
+  return null;
+}
+
+/* ================= 导航与路由 ================= */
+const NAV = [
+  { id:'library', name:'报价库', icon:'M4 5h16v4H4zM4 11h16v4H4zM4 17h16v4H4z' },
+  { id:'import',  name:'导入报价', icon:'M12 3v10m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2' },
+  { id:'photo',   name:'图片录入', icon:'M4 7h3l2-3h6l2 3h3v12H4z M12 11m-3 0a3 3 0 106 0a3 3 0 10-6 0' },
+  { id:'compare', name:'比价查询', icon:'M3 17l5-6 4 3 5-7 4 5M3 17h18' },
+  { id:'quote',   name:'客户报价单', icon:'M6 3h12v18l-3-2-3 2-3-2-3 2z' },
+  { id:'backup',  name:'数据备份', icon:'M12 3v12m0 0l-4-4m4 4l4-4M4 19h16' },
+];
+function renderNav(){
+  $('#nav').innerHTML = NAV.map(n=>`
+    <button class="nav-item ${state.view===n.id?'active':''}" data-v="${n.id}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${n.icon}"/></svg>
+      <span>${n.name}</span>
+    </button>`).join('');
+  $$('#nav .nav-item').forEach(b=>b.onclick=()=>{ location.hash = b.dataset.v; });
+}
+function router(){
+  state.view = (location.hash||'#library').replace(/^#\/?/, '') || 'library';
+  if(!NAV.find(n=>n.id===state.view)) state.view='library';
+  renderNav();
+  ({library:renderLibrary, import:renderImport, photo:renderPhoto, compare:renderCompare, quote:renderQuote, backup:renderBackup})[state.view]();
+}
+window.addEventListener('hashchange', router);
+
+/* ================= 视图占位（分批实现） ================= */
+/* ================= 报价库 ================= */
+function rateSummary(rec){
+  const parts=[];
+  const hasStep = (rec.firstPrice!=null&&rec.firstPrice!=='') || (rec.stepPrice!=null&&rec.stepPrice!=='');
+  if(hasStep) parts.push(`首重 ${rec.firstWeight}kg ¥${rec.firstPrice}，续重 ${rec.stepWeight}kg ¥${rec.stepPrice}`);
+  const tiers=(rec.tiers||[]).filter(t=>t.price!=null&&t.price!=='');
+  if(tiers.length) parts.push(tiers.map(t=>`${t.min}–${(t.max==null||t.max==='')?'∞':t.max}kg ¥${t.price}/kg`).join('；'));
+  return parts.join('；') || '—';
+}
+// 费率结构化分行 HTML（报价库列表用）
+function rateHtml(rec){
+  const lines=[];
+  const hasStep = (rec.firstPrice!=null&&rec.firstPrice!=='') || (rec.stepPrice!=null&&rec.stepPrice!=='');
+  if(hasStep){
+    if(rec.firstPrice!=null&&rec.firstPrice!=='')
+      lines.push(`<div class="rl"><span class="rl-tag">首重</span><span class="rl-val">${esc(rec.firstWeight)}kg · ¥${esc(rec.firstPrice)}</span></div>`);
+    if(rec.stepPrice!=null&&rec.stepPrice!=='')
+      lines.push(`<div class="rl"><span class="rl-tag">续重</span><span class="rl-val">${esc(rec.stepWeight)}kg/档 · ¥${esc(rec.stepPrice)}</span></div>`);
+  }
+  const tiers=(rec.tiers||[]).filter(t=>t.price!=null&&t.price!=='');
+  tiers.forEach(t=>{
+    const range=`${esc(t.min)}–${(t.max==null||t.max==='')?'∞':esc(t.max)}kg`;
+    lines.push(`<div class="rl"><span class="rl-tag">${range}</span><span class="rl-val">¥${esc(t.price)}/kg</span></div>`);
+  });
+  if(!lines.length) return '—';
+  return `<div class="rate-list">${lines.join('')}</div>`;
+}
+function carrierOptions(){ return [...new Set(state.records.map(r=>r.carrier).filter(Boolean))].sort(); }
+function companyOptions(){ return [...new Set(state.records.map(r=>r.company||r.carrier).filter(Boolean))].sort(); }
+
+let editingId=null;
+let libKw='', libCompany='';
+function filteredRecords(){
+  return state.records.filter(r=>{
+    const comp=r.company||r.carrier;
+    if(libCompany && comp!==libCompany) return false;
+    if(libKw){
+      const hay = [comp,r.carrier,r.product,r.country,r.note,r.goodsType].join(' ').toLowerCase();
+      if(!hay.includes(libKw.toLowerCase())) return false;
+    }
+    return true;
+  });
+}
+function libRowHtml(r){
+  return `<tr>
+    <td><b>${esc(r.country)}</b></td>
+    <td>${esc(r.company||r.carrier)}</td>
+    <td>${esc(r.carrier)}</td>
+    <td>${esc(r.product)}</td>
+    <td class="rate-cell">${rateHtml(r)}</td>
+    <td class="small">${esc(r.maxWeight||'—')}</td>
+    <td class="small">${r.volFactor?('/'+esc(r.volFactor)):'—'}</td>
+    <td class="small">${esc(r.eta||'—')}</td>
+    <td class="nowrap">
+      <button class="btn btn-sm btn-ghost" data-edit="${r.id}">编辑</button>
+      <button class="btn btn-sm btn-danger" data-del="${r.id}">删除</button>
+    </td>
+  </tr>`;
+}
+function refreshLibTable(){
+  const list=filteredRecords(), companies=companyOptions();
+  $('#libStat').textContent=`共 ${state.records.length} 条线路报价 · ${companies.length} 家公司`;
+  $('#libTbody').innerHTML = list.length===0
+    ? `<tr><td colspan="9"><div class="empty"><div class="big">暂无报价记录</div>可通过「导入报价」上传表格，或点击右上角手动新增</div></td></tr>`
+    : list.map(libRowHtml).join('');
+  $$('[data-edit]').forEach(b=>b.onclick=()=>openRecordModal(state.records.find(r=>r.id===b.dataset.edit)));
+  $$('[data-del]').forEach(b=>b.onclick=()=>delRecord(b.dataset.del));
+}
+function renderLibrary(){
+  const companies = companyOptions();
+  $('#main').innerHTML = `
+    <div class="topbar">
+      <h1>报价库</h1>
+      <span class="sub" id="libStat"></span>
+    </div>
+    <div class="panel">
+      <div class="row" style="margin-bottom:14px;align-items:flex-end">
+        <div class="field" style="max-width:260px">
+          <label>搜索（国家 / 公司 / 渠道 / 产品 / 备注）</label>
+          <input class="input" id="libKw" placeholder="输入关键词…" value="${esc(libKw)}">
+        </div>
+        <div class="field" style="max-width:200px">
+          <label>报价来源公司</label>
+          <select class="input" id="libCompany">
+            <option value="">全部公司</option>
+            ${companies.map(c=>`<option ${c===libCompany?'selected':''}>${esc(c)}</option>`).join('')}
+          </select>
+        </div>
+        <div style="flex:1"></div>
+        <button class="btn btn-primary" id="btnNew">＋ 新增线路报价</button>
+      </div>
+      <div style="overflow-x:auto">
+      <table class="grid">
+        <thead><tr>
+          <th style="width:10%">国家/地区</th><th style="width:13%">来源公司</th><th style="width:13%">渠道</th><th style="width:16%">线路产品</th>
+          <th style="width:22%">费率</th><th style="width:8%">限重</th><th style="width:8%">体积系数</th><th style="width:8%">时效</th><th style="width:12%">操作</th>
+        </tr></thead>
+        <tbody id="libTbody"></tbody>
+      </table>
+      </div>
+    </div>`;
+  refreshLibTable();
+  // 中文输入法组词（composition）期间不重绘、不抢焦点，避免打断上屏；组词结束后再刷新结果
+  let kwComposing=false;
+  const kw=$('#libKw');
+  kw.addEventListener('compositionstart',()=>{ kwComposing=true; });
+  kw.addEventListener('compositionend',()=>{ kwComposing=false; libKw=kw.value; refreshLibTable(); });
+  kw.oninput=e=>{ libKw=e.target.value; if(!kwComposing) refreshLibTable(); };
+  $('#libCompany').onchange=e=>{ libCompany=e.target.value; refreshLibTable(); };
+  $('#btnNew').onclick=()=>openRecordModal();
+}
+
+function tierRowHtml(t={min:'',max:'',price:''}){
+  return `<div class="tier-row row" style="margin-bottom:8px;align-items:center">
+    <div class="field" style="max-width:130px"><label>起始 kg</label><input class="input t-min" value="${esc(t.min)}"></div>
+    <div class="field" style="max-width:130px"><label>截止 kg（空=不限）</label><input class="input t-max" value="${esc(t.max)}"></div>
+    <div class="field" style="max-width:160px"><label>单价 ¥/kg</label><input class="input t-price" value="${esc(t.price)}"></div>
+    <div style="padding-top:20px"><button type="button" class="btn btn-sm btn-danger tier-del">移除</button></div>
+  </div>`;
+}
+
+function openRecordModal(rec){
+  const r = blankRecord(rec||{});
+  editingId = r.id;
+  $('#modalBox').innerHTML = `
+    <div class="modal-head"><h3>${r.id?'编辑线路报价':'新增线路报价'}</h3><button class="x-close" id="mClose">×</button></div>
+    <div class="modal-body">
+      <div class="grid-2">
+        <div class="field"><label>目的国家 / 地区 *</label><input class="input" id="f-country" value="${esc(r.country)}" placeholder="如 波兰、德国、美国"></div>
+        <div class="field"><label>报价来源（货代公司）*</label><input class="input" id="f-company" value="${esc(r.company)}" placeholder="如 诚邮达、优意达"></div>
+        <div class="field"><label>渠道 / 线路</label><input class="input" id="f-carrier" value="${esc(r.carrier)}" placeholder="如 英国RM专线、欧盟UPS"></div>
+        <div class="field"><label>线路产品</label><input class="input" id="f-product" value="${esc(r.product)}" placeholder="如 波兰专线-普货"></div>
+        <div class="field"><label>货物类型</label><input class="input" id="f-goods" value="${esc(r.goodsType)}" placeholder="普货 / 特货 / 带电 / 纯电"></div>
+        <div class="field"><label>体积系数（体积重除数）</label><input class="input" id="f-vol" value="${esc(r.volFactor)}" placeholder="如 8000，即体积重=长×宽×高÷8000"></div>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label>计费方式</label>
+        <select class="input" id="f-priceType">
+          <option value="step" ${r.priceType==='step'?'selected':''}>首重 + 续重</option>
+          <option value="tier" ${r.priceType==='tier'?'selected':''}>重量段单价（¥/kg）</option>
+        </select>
+      </div>
+      <div id="block-step" style="margin-top:12px">
+        <div class="grid-2">
+          <div class="field"><label>首重重量 (kg)</label><input class="input" id="f-fw" type="number" step="0.1" value="${esc(r.firstWeight)}"></div>
+          <div class="field"><label>首重价 (¥)</label><input class="input" id="f-fp" type="number" step="0.01" value="${esc(r.firstPrice)}"></div>
+          <div class="field"><label>续重单位 (kg)</label><input class="input" id="f-sw" type="number" step="0.1" value="${esc(r.stepWeight)}"></div>
+          <div class="field"><label>续重价 (¥/单位)</label><input class="input" id="f-sp" type="number" step="0.01" value="${esc(r.stepPrice)}"></div>
+        </div>
+      </div>
+      <div id="block-tier" style="margin-top:12px;display:none">
+        <div id="tierList">${(r.tiers||[]).map(tierRowHtml).join('')}</div>
+        <button type="button" class="btn btn-sm" id="tierAdd">＋ 添加重量段</button>
+      </div>
+      <div class="grid-2" style="margin-top:14px">
+        <div class="field"><label>单件限重</label><input class="input" id="f-maxw" value="${esc(r.maxWeight)}" placeholder="如 30kg / 单件不超过 20kg"></div>
+        <div class="field"><label>参考时效</label><input class="input" id="f-eta" value="${esc(r.eta)}" placeholder="如 7-12 工作日"></div>
+      </div>
+      <div class="field" style="margin-top:14px"><label>尺寸 / 体积限制</label><input class="input" id="f-size" value="${esc(r.sizeLimit)}" placeholder="如 最长边≤100cm，长+2宽+2高≤300cm"></div>
+      <div class="field" style="margin-top:14px"><label>一票 / 每件要求</label><input class="input" id="f-rule" value="${esc(r.shipmentRule)}" placeholder="如 一票多件；单票≥2件；单票最低计费重24kg；单件最低计费重12kg"></div>
+      <div class="field" style="margin-top:14px"><label>备注</label><textarea class="input" id="f-note">${esc(r.note)}</textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="mCancel">取消</button>
+      <button class="btn btn-primary" id="mSave">保存报价</button>
+    </div>`;
+  $('#modalMask').classList.add('open');
+
+  const syncBlocks = ()=>{
+    const t = $('#f-priceType').value;
+    $('#block-step').style.display = t==='step'?'':'none';
+    $('#block-tier').style.display = t==='tier'?'':'none';
+  };
+  $('#f-priceType').onchange = syncBlocks; syncBlocks();
+  const bindTier = ()=>{
+    $$('.tier-del').forEach(b=>b.onclick=()=>{ b.closest('.tier-row').remove(); });
+  };
+  bindTier();
+  $('#tierAdd').onclick = ()=>{ $('#tierList').insertAdjacentHTML('beforeend', tierRowHtml()); bindTier(); };
+
+  const close = ()=>$('#modalMask').classList.remove('open');
+  $('#mClose').onclick = close; $('#mCancel').onclick = close;
+  $('#modalMask').onclick = e=>{ if(e.target===$('#modalMask')) close(); };
+
+  $('#mSave').onclick = ()=>{
+    const country=$('#f-country').value.trim();
+    const company=$('#f-company').value.trim();
+    const carrier=$('#f-carrier').value.trim()||company;
+    if(!country){ toast('请填写目的国家','err'); return; }
+    if(!company && !carrier){ toast('请填写报价来源公司或渠道','err'); return; }
+    const priceType=$('#f-priceType').value;
+    const volRaw=$('#f-vol').value.trim();
+    const rec = {
+      id: editingId || uid(), company, carrier, product:$('#f-product').value.trim(), country,
+      priceType, goodsType:$('#f-goods').value.trim(),
+      firstWeight:num($('#f-fw').value), firstPrice:num($('#f-fp').value),
+      stepWeight:num($('#f-sw').value), stepPrice:num($('#f-sp').value),
+      tiers: priceType==='tier' ? $$('#tierList .tier-row').map(row=>({
+        min:num(row.querySelector('.t-min').value), max:row.querySelector('.t-max').value.trim(),
+        price:num(row.querySelector('.t-price').value)
+      })).filter(t=>t.price!=null) : [],
+      maxWeight:$('#f-maxw').value.trim(), sizeLimit:$('#f-size').value.trim(), shipmentRule:$('#f-rule').value.trim(),
+      volFactor:volRaw?volFactorIn(volRaw):'', eta:$('#f-eta').value.trim(), note:$('#f-note').value.trim(),
+      source:r.source||'', updatedAt:Date.now()
+    };
+    if(priceType==='step' && (rec.firstPrice==null||rec.stepPrice==null)){ toast('请填写首重价与续重价','err'); return; }
+    if(priceType==='tier' && rec.tiers.length===0){ toast('请至少保留一个有效重量段','err'); return; }
+    const i = state.records.findIndex(x=>x.id===rec.id);
+    if(i>=0) state.records[i]=rec; else state.records.push(rec);
+    close(); renderLibrary(); toast('报价已保存');
+    Store.put(rec).catch(()=>toast('本地存储写入异常，本次结果仅保留在当前页面','err'));
+  };
+}
+
+async function delRecord(id){
+  const rec = state.records.find(r=>r.id===id);
+  if(!rec) return;
+  if(!confirm(`确认删除「${rec.carrier} · ${rec.country} · ${rec.product}」？此操作不可恢复。`)) return;
+  await Store.del(id);
+  state.records = state.records.filter(r=>r.id!==id);
+  renderLibrary(); toast('已删除');
+}
+/* ================= 导入报价 ================= */
+const fieldLabel = { company:'报价来源', carrier:'渠道', product:'线路产品', country:'国家/地区', eta:'时效', maxWeight:'限重', volFactor:'体积系数', sizeLimit:'尺寸限制', shipmentRule:'一票/件要求', goodsType:'货物类型', note:'备注', firstWeight:'首重', firstPrice:'首重价', stepWeight:'续重', stepPrice:'续重价', price:'单价' };
+
+/* ---------- 报价表智能识别引擎 ---------- */
+const NON_PRICE_SHEET = /目录|联系方式|邮编|偏远邮编|品名库|条款|说明|范围|发票|装箱|退件|赔偿|拒收|物品说明|派送联系|货品|货物范围|联系电话|清单|收寄标准|须知/;
+const COUNTRY_HINTS = ['澳大利亚','奥地利','比利时','保加利亚','克罗地亚','捷克','丹麦','爱沙尼亚','芬兰','法国','德国','希腊','匈牙利','爱尔兰','意大利','拉脱维亚','立陶宛','卢森堡','荷兰','波兰','葡萄牙','罗马尼亚','斯洛伐克','斯洛文尼亚','西班牙','瑞典','英国','美国','加拿大','澳洲','新西兰','瑞士','土耳其','日本','韩国','马来西亚','泰国','越南','新加坡','印尼','印度','菲律宾','阿联酋','沙特','欧盟','欧洲','中东','非洲','亚洲','美洲','大洋洲'];
+
+const cellText = (cells, i) => (i==null||!cells[i]) ? '' : String(cells[i]).trim();
+function splitCountries(text){
+  return String(text||'').split(/[,，、/;；]/).map(s=>s.trim()).filter(Boolean);
+}
+function classifyColumn(title){
+  const t=String(title||'').toLowerCase().trim();
+  if(!t) return null;
+  if(/代码|code/.test(t)) return 'code';
+  if(/国家|目的地|目的国|国家分区|country|destination/.test(t)) return 'country';
+  if(/地区|大洲|region/.test(t)) return 'region';
+  if(/备注|说明|remark|note|邮编分区|区号/.test(t)) return 'note';
+  if(/产品名称|线路产品|产品名|服务名称|产品|线路|product|service/.test(t)) return 'product';
+  if(/货物类型|货类|可走物品|类品|带电|弱磁|goods/.test(t)) return 'goodsType';
+  if(/货代|承运|供应商|物流商|vendor|carrier/.test(t)) return 'carrier';
+  if(/时效|工作日|天数|提取时间|派送时效|eta|days/.test(t)) return 'eta';
+  if(/限重|重量上限|单件重|单件限重|最高寄重|寄重|maxweight/.test(t)) return 'maxWeight';
+  if(/体积系数|折算系数|体积重系数|计抛|divisor/.test(t)) return 'volFactor';
+  if(/尺寸|规格|长宽高|体积限制|体积重|size/.test(t)) return 'sizeLimit';
+  if(/一票|起收|最低计费重|件起|件数|多件|一件/.test(t)) return 'shipmentRule';
+  if(/首重/.test(t)) return 'firstPrice';
+  if(/续重/.test(t)) return 'stepPrice';
+  if(/单价|价格|运费|报价|每kg|每公斤|price|fee/.test(t)) return 'price';
+  return null;
+}
+function parseTierTitle(title){
+  const t=String(title||'').toLowerCase().replace(/\s+/g,'');
+  let m=t.match(/(\d+(?:\.\d+)?)\s*(?:kg|公斤|千克)?\s*[-~–—]\s*(\d+(?:\.\d+)?)?/);
+  if(m && /kg|公斤|千克/.test(t)) return {min:+m[1], max:m[2]?+m[2]:null};
+  m=t.match(/[≥>=]\s*(\d+(?:\.\d+)?)/);
+  if(m) return {min:+m[1], max:null};
+  m=t.match(/(\d+(?:\.\d+)?)\s*(?:kg|公斤|千克)?\s*\+/);
+  if(m) return {min:+m[1], max:null};
+  return null;
+}
+function weightUnitIn(label, key){
+  const m=String(label||'').toLowerCase().match(new RegExp(key+'\\s*(\\d+(?:\\.\\d+)?)\\s*kg'));
+  return m?+m[1]:null;
+}
+// 体积重除数：/8000、÷6000、8000 等 → 8000
+function volFactorIn(text){
+  const m=String(text||'').match(/(?:\/|÷|\/)\s*(\d{4,5})/);
+  if(m) return +m[1];
+  const bare=String(text||'').match(/\b(4000|5000|6000|7000|8000|9000|10000)\b/);
+  return bare?+bare[1]:'';
+}
+// 单件/单箱最大限重短语（从渠道说明句中提取，避开附加费触发线）
+function limitTextIn(text){
+  const s=String(text||'');
+  const pats=[
+    /单件最大(?:实重|计费重|重量)[^。；;，,]*?(\d+(?:\.\d+)?)\s*(?:kg|KG|公斤|千克)/,
+    /单件(?:实重|计费重|重量|限重)[^。；;，,]*?(?:限制|≤|<|＜|不超过|以内)?\s*(\d+(?:\.\d+)?)\s*(?:kg|KG|公斤|千克)/,
+    /单箱(?:实重|重量|计费重)[^。；;，,]*?(\d+(?:\.\d+)?)\s*(?:kg|KG|公斤|千克)/,
+    /最大重量限制\s*(\d+(?:\.\d+)?)\s*(?:kg|KG|公斤|千克)/,
+    /最高寄重[^。；;]*?(\d+(?:\.\d+)?)/,
+    /(?:实重|计费重)\s*[＜<≤]\s*(\d+(?:\.\d+)?)\s*(?:kg|KG|公斤|千克)/
+  ];
+  for(const p of pats){ const m=s.match(p); if(!m) continue;
+    let v=m[0].replace(/\s+/g,' ').trim();
+    v=v.split(/附加费|超长|超重|拒收|圆柱体|异形|旺季|加收|超尺寸/)[0].trim();
+    if(v) return v;
+  }
+  return '';
+}
+// 尺寸限制句：保留含最长边/次长边/围长/三边/边长等关键信息的分句
+function sizeTextIn(text){
+  const s=String(text||'');
+  if(!/最长边|次长边|第三边|三边|围长|长宽高|L\*W\*H|长\+|\d+\s*(cm|CM)|m³|体积不超过|尺寸限制/.test(s)) return '';
+  const parts=s.split(/[。；;]/).map(seg=>seg.split(/附加费|赔偿|条款|贴标|退仓|罚金|欠费|清关|关税|包装必须|外包装/)[0].trim())
+    .filter(seg=>/最长边|次长边|第三边|三边|围长|长宽高|L\*W\*H|长\+|\d+\s*(cm|CM)|m³|体积不超过|尺寸限制/.test(seg));
+  return parts.map(x=>x.trim()).filter(Boolean).slice(0,2).join('；').slice(0,140);
+}
+// 一票规则：一件/多件、单票件数、单票最低计费重、单件最低计费重、起收重量
+function shipmentRuleIn(text){
+  const s=String(text||''); const bits=[];
+  const one=/一票一件/.test(s), many=/一票多件/.test(s);
+  if(one&&many) bits.push('一票一件/一票多件');
+  else if(one) bits.push('一票一件');
+  else if(many) bits.push('一票多件');
+  let m;
+  if(m=s.match(/单票最低\s*(\d+)\s*件起/)) bits.push(`单票≥${m[1]}件`);
+  if(m=s.match(/单票最低计费重\s*(\d+(?:\.\d+)?)\s*(?:kg|KG|公斤|千克)/)) bits.push(`单票最低计费重${m[1]}kg`);
+  if(m=s.match(/单件(?:最低)?计费重(?:最低)?\s*(\d+(?:\.\d+)?)\s*(?:kg|KG|公斤|千克)/)) bits.push(`单件最低计费重${m[1]}kg`);
+  else if(m=s.match(/单件计费重最低\s*(\d+(?:\.\d+)?)\s*(?:KG|kg)/)) bits.push(`单件最低计费重${m[1]}kg`);
+  else if(m=s.match(/单箱重量须大于\s*(\d+(?:\.\d+)?)\s*(?:KG|kg)/)) bits.push(`单箱最低${m[1]}kg`);
+  if(m=s.match(/(\d+(?:\.\d+)?)\s*(?:KG|kg)\s*起收/)) bits.push(`起收${m[1]}kg`);
+  return bits.join('；');
+}
+function looksLikeProduct(text){
+  return /专线|普货|敏感|化妆品|带电|电池|普船|快船|快件|标准|经济|rm|dpd|ups|dhl|fedex|toll|ems|royalmail|w线|大货|j线|-/.test(String(text||'').toLowerCase());
+}
+function isValidCountry(text){
+  const t=String(text||'').trim();
+  if(!t) return false;
+  if(/^\d+$/.test(t)) return false;
+  if(/\d{4}|\d{1,2}[-/.]\d{1,2}|年/.test(t)) return false;
+  if(/_|-[A-Za-z]{2,}/.test(t)) return false;
+  if(/下单|渠道|编码|承接|拒收|范围|模式|计费|派送方式|产品说明|生效|日期|地址|区$/.test(t)) return false;
+  return true;
+}
+
+function detectSheet(rows, sheetName){
+  const limit=Math.min(rows.length, 12);
+  const colTitle=[];
+  const width=(rows[0]||[]).length;
+  for(let c=0;c<width;c++){
+    const parts=[];
+    for(let r=0;r<limit;r++){
+      const v=cellText(rows[r]||[], c);
+      if(v && !parts.includes(v)) parts.push(v);
+    }
+    colTitle[c]=parts.join(' ');
+  }
+  let hIdx=0, bestScore=-1;
+  for(let i=0;i<limit;i++){
+    let score=0;
+    (rows[i]||[]).forEach((c,idx)=>{ if(classifyColumn(colTitle[idx])) score++; });
+    if(score>bestScore){ bestScore=score; hIdx=i; }
+  }
+  const map={}, tierCols=[], productCols=[], firstCols=[], stepCols=[], maxCols=[], volCols=[];
+  colTitle.forEach((title,idx)=>{
+    const f=classifyColumn(title);
+    if(f==='country'){ if(map.country==null) map.country=idx; }
+    else if(f==='product'){ productCols.push(idx); }
+    else if(f==='carrier'){ if(map.carrier==null) map.carrier=idx; }
+    else if(f==='firstPrice'){ firstCols.push(idx); }
+    else if(f==='stepPrice'){ stepCols.push(idx); }
+    else if(f==='maxWeight'){ maxCols.push(idx); }
+    else if(f==='volFactor'){ volCols.push(idx); }
+    else if(f==='eta'){ if(map.eta==null) map.eta=idx; }
+    else if(f==='sizeLimit'){ if(map.sizeLimit==null) map.sizeLimit=idx; }
+    else if(f==='goodsType'){ if(map.goodsType==null) map.goodsType=idx; }
+    else if(f==='note'){ if(map.note==null) map.note=idx; }
+    else {
+      const tier=parseTierTitle(title);
+      if(tier) tierCols.push({idx, ...tier});
+      else if(f==='price') tierCols.push({idx, min:0, max:null});
+    }
+  });
+  if(productCols.length) map.product=productCols[0];
+  if(map.country==null) map.country=0;
+  // 模式：并排双产品块 / 多渠道并排 / 传统单记录
+  const hasRightPrice = productCols.slice(1).some(pc=>tierCols.some(t=>t.idx>pc)||firstCols.some(f=>f>pc));
+  const mode = productCols.length>=2 && hasRightPrice ? 'product' : (firstCols.length>=2 ? 'channel' : 'single');
+  return {hIdx, map, tierCols, productCols, firstCols, stepCols, maxCols, volCols, texts:colTitle, mode};
+}
+function sheetCountryHint(name){
+  for(const c of COUNTRY_HINTS){ if(name.includes(c)) return c; }
+  return '';
+}
+
+const NOISE_ROW=/国家|分区|地区|目的地|产品名称|线路产品|服务名称|类品|货物范围|贴错单|赔偿|条款|遗失|退件|重派|收费标准|赔付|拒收|返回目录|联系电话|扣费|附加费说明|未上网|扣关|生效日期|派送|私人地址|商业地址|说明|备注|产品须知|计费方式|理赔|重量尺寸|包装要求|燃油|收寄范围|邮寄范围|货物限制|派送范围|申报|附加费|特殊说明|查询网址|禁限运|贴标|偏远|更改地址|超长超重|仓库|清单|币种|保险|清关|末端派送|须知/;
+
+function parseSheet(rows, sheetName, drafts, source, company){
+  if(!rows || !rows.length) return;
+  const d=detectSheet(rows, sheetName);
+  const {hIdx, map, tierCols, productCols, firstCols, stepCols, maxCols, volCols, texts, mode}=d;
+  const hintCountry = sheetCountryHint(sheetName);
+  const fwUnit = weightUnitIn(texts[map.firstPrice??firstCols[0]],'首重') || 0.5;
+  const swUnit = weightUnitIn(texts[map.stepPrice??stepCols[0]],'续重') || 1;
+  const fallbackCarrier = sheetName || company;
+  let lastProduct='', lastCountry='', lastVol='';
+  // 渠道级说明：扫描整表声明行/表头/备注，提取单件限重、尺寸、一票规则，作为该 sheet 默认值继承
+  const sheetNotes=rows.map(r=>(r||[]).map(c=>String(c||'').trim()).filter(Boolean).join(' ')).join(' ； ');
+  const sheetMax=limitTextIn(sheetNotes);
+  const sheetSize=sizeTextIn(sheetNotes);
+  const sheetRule=shipmentRuleIn(sheetNotes);
+  const prodCols=[map.product, ...productCols.slice(1)].filter(x=>x!=null);
+  const lastProd=productCols.map(()=>'');
+
+  // 模式一：多渠道并排（航空/水陆路/SAL 等每组首重列各成一块）
+  if(mode==='channel'){
+    for(let i=hIdx+1;i<rows.length;i++){
+      const cells=rows[i]||[];
+      if(cells.every(c=>String(c).trim()==='')) continue;
+      let countryRaw=cellText(cells,map.country);
+      if(!isValidCountry(countryRaw)) countryRaw='';
+      if(NOISE_ROW.test(countryRaw)) continue;
+      let countries=splitCountries(countryRaw);
+      if(!countries.length){ if(lastCountry) countries=[lastCountry]; else if(hintCountry) countries=[hintCountry]; }
+      else lastCountry=countries[0];
+      const eta=cellText(cells,map.eta), note=cellText(cells,map.note), sizeLimit=cellText(cells,map.sizeLimit);
+      firstCols.forEach((fc,k)=>{
+        const fp=strictNum(cellText(cells,fc));
+        if(fp==null) return;
+        const sp=stepCols[k]!=null?strictNum(cellText(cells,stepCols[k])):null;
+        const mw=maxCols[k]!=null?cellText(cells,maxCols[k]):'';
+        const bt=texts[fc]||'';
+        const bm=(bt.match(/航空|水陆路|海运|SAL|包裹/ig)||[sheetName])[0];
+        countries.forEach(country=>drafts.push({
+          id:uid(), company, carrier:bm, product:country, country, priceType:'step',
+          firstWeight:1, firstPrice:fp, stepWeight:1, stepPrice:sp??'',
+          tiers:[], maxWeight:mw||sheetMax, sizeLimit:sizeLimit||sheetSize, shipmentRule:sheetRule, volFactor:'', eta, goodsType:cellText(cells,map.goodsType), note,
+          source, updatedAt:Date.now(), _sheet:sheetName
+        }));
+      });
+    }
+    return;
+  }
+
+  for(let i=hIdx+1;i<rows.length;i++){
+    const cells=rows[i]||[];
+    if(cells.every(c=>String(c).trim()==='')) continue;
+    let countryRaw=cellText(cells,map.country);
+    if(map.country===map.product) countryRaw='';
+    let product=prodCols.map(c=>cellText(cells,c)).find(Boolean)||'';
+    if(looksLikeProduct(countryRaw) && !product){ product=countryRaw; countryRaw=''; }
+    if(!isValidCountry(countryRaw)) countryRaw='';
+    if(/^\d+$/.test(countryRaw) || NOISE_ROW.test(countryRaw) || NOISE_ROW.test(product)) continue;
+    const carrier=cellText(cells,map.carrier)||fallbackCarrier;
+    const eta=cellText(cells,map.eta);
+    const maxWeight=cellText(cells,map.maxWeight);
+    const sizeLimit=cellText(cells,map.sizeLimit);
+    const shipmentRule=cellText(cells,map.shipmentRule);
+    const goodsType=cellText(cells,map.goodsType);
+    const note=cellText(cells,map.note);
+    let rowVol = volCols.length?volFactorIn(cellText(cells,volCols[0])):'';
+    if(rowVol) lastVol=rowVol; else rowVol=lastVol;
+    if(product) lastProduct=product; else product=lastProduct;
+
+    let countries=splitCountries(countryRaw);
+    if(!countries.length){
+      if(lastCountry) countries=[lastCountry];
+      else if(hintCountry) countries=[hintCountry];
+    } else {
+      lastCountry=countries[0];
+    }
+
+    // 模式二：并排双产品块（一票一件 / 一票多件大货），价格列归属到左侧最近产品列
+    if(mode==='product'){
+      const anchorOf=idx=>{ let a=productCols[0]; for(const p of productCols){ if(p<=idx) a=p; } return a; };
+      productCols.forEach((pc,k)=>{
+        const rowProd=cellText(cells,pc);
+        if(rowProd) lastProd[k]=rowProd;
+        const blockProduct=lastProd[k];
+        if(!blockProduct) return;
+        if(NOISE_ROW.test(blockProduct)) return;
+        const inBlock=idx=>productCols.indexOf(anchorOf(idx))===k;
+        const fpCol=firstCols.find(inBlock), spCol=stepCols.find(inBlock);
+        const fp=fpCol!=null?strictNum(cellText(cells,fpCol)):null;
+        const sp=spCol!=null?strictNum(cellText(cells,spCol)):null;
+        const blockVolCol=volCols.find(inBlock);
+        const blockVolRaw=blockVolCol!=null?volFactorIn(cellText(cells,blockVolCol)):'';
+        const blockVol=blockVolRaw||rowVol;
+        const tiers=tierCols.filter(tc=>inBlock(tc.idx)).map(tc=>({min:tc.min, max:tc.max==null?'':tc.max, price:strictNum(cellText(cells,tc.idx))}))
+                            .filter(t=>t.price!=null);
+        const hasStep=fp!=null||sp!=null;
+        if(!hasStep && !tiers.length) return;
+        if(!countries.length) return;
+        const priceType=hasStep?'step':'tier';
+        countries.forEach(country=>drafts.push({
+          id:uid(), company, carrier, product:blockProduct, country, priceType,
+          firstWeight:fwUnit, firstPrice:fp??'', stepWeight:swUnit, stepPrice:sp??'',
+          tiers, maxWeight:maxWeight||sheetMax, sizeLimit:sizeLimit||sheetSize, shipmentRule:shipmentRule||sheetRule, volFactor:blockVol, eta, goodsType, note,
+          source, updatedAt:Date.now(), _sheet:sheetName
+        }));
+      });
+      continue;
+    }
+
+    // 模式三：传统单记录
+    const firstPrice=strictNum(cellText(cells,map.firstPrice??firstCols[0]));
+    const stepPrice=strictNum(cellText(cells,map.stepPrice??stepCols[0]));
+    const tiers=tierCols.map(tc=>({min:tc.min, max:tc.max==null?'':tc.max, price:strictNum(cellText(cells,tc.idx))}))
+                        .filter(t=>t.price!=null);
+    const hasStep=firstPrice!=null||stepPrice!=null;
+    if(!hasStep && !tiers.length){
+      const head=product||countryRaw;
+      if(looksLikeProduct(head)) lastProduct=head;
+      continue;
+    }
+    if(!countries.length) continue;
+    const priceType = hasStep ? 'step' : 'tier';
+    countries.forEach(country=>{
+      drafts.push({
+        id:uid(), company, carrier, product:product||sheetName, country, priceType,
+        firstWeight:fwUnit, firstPrice:hasStep?(firstPrice??''):'',
+        stepWeight:swUnit, stepPrice:hasStep?(stepPrice??''):'',
+        tiers, maxWeight:maxWeight||sheetMax, sizeLimit:sizeLimit||sheetSize, shipmentRule:shipmentRule||sheetRule, volFactor:rowVol, eta, goodsType, note,
+        source, updatedAt:Date.now(), _sheet:sheetName
+      });
+    });
+  }
+}
+const draftKey = r => [(r.company||r.carrier||'').toLowerCase(), (r.carrier||'').toLowerCase(), (r.country||'').toLowerCase(), (r.product||'').toLowerCase()].join('|');
+function existingMatch(draft){ return state.records.find(r=>draftKey(r)===draftKey(draft)); }
+
+async function parseFileToDrafts(file, company){
+  const buf = await file.arrayBuffer();
+  let wb;
+  try{ wb = XLSX.read(buf,{type:'array'}); }
+  catch(e){ return {error:'文件解析失败，请确认是有效的 Excel / CSV 文件'}; }
+  const drafts=[]; const usedSheets=[];
+  (wb.SheetNames||[]).forEach(name=>{
+    if(NON_PRICE_SHEET.test(name)) return;
+    const ws=wb.Sheets[name];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+    const before=drafts.length;
+    parseSheet(rows,name,drafts,file.name,company);
+    if(drafts.length>before) usedSheets.push(name);
+  });
+  return {drafts, usedSheets};
+}
+async function doParse(file, company){
+  state.pendingSource = file.name;
+  const res = await parseFileToDrafts(file, company);
+  if(res.error){ toast(res.error,'err'); return; }
+  const drafts=res.drafts;
+  if(!drafts.length){ toast('未能识别到报价数据，请核对表头是否含国家、重量段或首续重价格','err'); return; }
+  state.pendingRows=drafts;
+  renderImportPreview({country:'国家/地区',company:'报价来源',carrier:'渠道',product:'线路产品',eta:'时效',maxWeight:'限重',volFactor:'体积系数',sizeLimit:'尺寸限制',goodsType:'货物类型',note:'备注'}, res.usedSheets.join('、'));
+}
+// 文件先暂存，等用户填写来源公司后再识别
+function stageFile(file){
+  state.pendingFile=file;
+  const base=file.name.replace(/\.(xlsx|xls|csv)$/i,'');
+  if(!$('#impCompany').value.trim()) $('#impCompany').value=base;
+  $('#impGo').disabled=false;
+  $('#impFileLabel').textContent=`已选择：${file.name}`;
+}
+
+function renderImport(){
+  $('#main').innerHTML = `
+    <div class="topbar"><h1>导入报价</h1><span class="sub">支持 Excel（.xlsx/.xls）与 CSV，拖入即可自动识别列名</span></div>
+    <div class="panel">
+      <div class="dropzone" id="dz">
+        <div class="big">将报价表格拖到这里</div>
+        <div>或点击选择文件 · 识别后可先预览再入库</div>
+        <div class="small muted" id="impFileLabel">尚未选择文件</div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+      </div>
+      <div class="row" style="margin-top:14px;align-items:flex-end;gap:12px;flex-wrap:wrap">
+        <div class="field" style="max-width:280px">
+          <label>报价来源（货代公司）*</label>
+          <input class="input" id="impCompany" placeholder="如 诚邮达、优意达、SENSE UNITED">
+        </div>
+        <button class="btn btn-primary" id="impGo" disabled>开始识别</button>
+        <button class="btn btn-sm" id="tpl">下载标准录入模板</button>
+        <button class="btn" id="impUndo" ${state.undoStack.length?'':'disabled'}>撤回上一次导入</button>
+        <button class="btn btn-danger" id="impClear">清空已录入报价</button>
+      </div>
+      <div class="hint" style="margin-top:10px">同一「来源公司 + 渠道 + 国家 + 线路」已存在时，将自动更新旧价格；新线路直接新增。不同公司的报价不会互相覆盖。</div>
+    </div>
+    <div id="previewArea"></div>`;
+  const dz=$('#dz'), fi=$('#fileInput');
+  dz.onclick=()=>fi.click();
+  fi.onchange=e=>{ if(e.target.files[0]) stageFile(e.target.files[0]); };
+  ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('hover');}));
+  ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('hover');}));
+  dz.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) stageFile(f); });
+  $('#impGo').onclick=()=>{
+    const company=$('#impCompany').value.trim();
+    if(!state.pendingFile){ toast('请先选择报价文件','err'); return; }
+    if(!company){ toast('请填写报价来源（货代公司）','err'); return; }
+    doParse(state.pendingFile, company);
+  };
+  $('#tpl').onclick=downloadTemplate;
+  $('#impUndo').onclick=undoLastImport;
+  $('#impClear').onclick=clearRecords;
+  if(state.pendingRows.length) renderImportPreview(state.lastMap, state.lastHeader);
+}
+
+function renderImportPreview(map, header){
+  state.lastMap=map; state.lastHeader=header;
+  const cols = Object.keys(map).map(f=>`<span class="badge accent">${fieldLabel[f]||f}</span>`).join(' ');
+  const rows = state.pendingRows.map(d=>{
+    const exist = existingMatch(d);
+    const status = d.invalid ? '<span class="badge danger">跳过</span>' : exist ? '<span class="badge warn">更新</span>' : '<span class="badge ok">新增</span>';
+    const rate = d.invalid ? esc(d.invalid) : esc(rateSummary(d));
+    return `<tr>
+      <td><b>${esc(d.country)||'—'}</b></td><td>${esc(d.company||d.carrier)||'—'}</td><td>${esc(d.carrier)||'—'}</td><td>${esc(d.product)||'—'}</td>
+      <td class="small">${rate}</td><td class="small">${esc(d.maxWeight||'—')}</td><td class="small">${esc(d.volFactor?('/'+d.volFactor):'—')}</td><td class="small">${esc([d.sizeLimit,d.shipmentRule].filter(Boolean).join('；')||'—')}</td><td class="small">${esc(d.eta||'—')}</td>
+      <td>${status}</td></tr>`;
+  }).join('');
+  $('#previewArea').innerHTML = `
+    <div class="panel">
+      <h2>识别到的列 <span class="muted small">${cols||'无'}${header?` · 工作表：${esc(header)}`:''}</span></h2>
+      <div style="overflow-x:auto">
+      <table class="grid">
+        <thead><tr><th>国家/地区</th><th>来源公司</th><th>渠道</th><th>线路产品</th><th>费率识别结果</th><th>限重</th><th>体积系数</th><th>尺寸/规则</th><th>时效</th><th>处理方式</th></tr></thead>
+        <tbody>${rows||'<tr><td colspan="10"><div class="empty">没有可导入的数据行</div></td></tr>'}</tbody>
+      </table>
+      </div>
+      <div class="row" style="margin-top:16px;justify-content:flex-end">
+        <button class="btn" id="cancelPreview">清空预览</button>
+        <button class="btn btn-primary" id="confirmImport" ${state.pendingRows.some(d=>!d.invalid)?'':'disabled'}>确认导入 ${state.pendingRows.filter(d=>!d.invalid).length} 条</button>
+      </div>
+    </div>`;
+  $('#cancelPreview').onclick=()=>{ state.pendingRows=[]; $('#previewArea').innerHTML=''; };
+  $('#confirmImport').onclick=confirmImport;
+}
+
+function confirmImport(){
+  const valid = state.pendingRows.filter(d=>!d.invalid);
+  // 导入前留存快照，供“撤回上一次导入”回滚（新增删除、更新还原），最多保留 5 次
+  state.undoStack.push(JSON.parse(JSON.stringify(state.records)));
+  if(state.undoStack.length>5) state.undoStack.shift();
+  let added=0, updated=0;
+  const merged = [...state.records];
+  for(const d of valid){
+    const exist = existingMatch(d);
+    if(exist){
+      const idx = merged.findIndex(r=>r.id===exist.id);
+      merged[idx] = Object.assign({}, exist, d, {id:exist.id});
+      updated++;
+    } else { merged.push(d); added++; }
+  }
+  // 先更新内存界面，再异步持久化；本地存储异常时不阻塞导入与比价，仅提示可能不跨刷新保留
+  state.records = merged;
+  state.pendingRows = [];
+  $('#previewArea').innerHTML = `<div class="panel"><div class="empty"><div class="big">导入完成</div>新增 ${added} 条，更新 ${updated} 条报价。</div></div>`;
+  toast(`已导入：新增 ${added} 条，更新 ${updated} 条`);
+  Store.bulkPut(merged).catch(()=>toast('本地存储写入异常，本次结果仅保留在当前页面，刷新后可能丢失','err'));
+  const undoBtn=$('#impUndo'); if(undoBtn) undoBtn.disabled = !state.undoStack.length;
+}
+
+// 撤回上一次导入：恢复导入前快照（新增的记录被移除，被更新的记录还原为旧值）
+async function undoLastImport(){
+  if(!state.undoStack.length){ toast('没有可撤回的导入记录','err'); return; }
+  const snap = state.undoStack.pop();
+  state.records = snap;
+  state.pendingRows = [];
+  try{ await Store.clear(); await Store.bulkPut(snap); }
+  catch(e){ toast('本地存储写入异常，撤回结果仅保留在当前页面','err'); }
+  toast(`已撤回上一次导入，当前共 ${snap.length} 条报价`);
+  router();
+}
+
+// 清空已录入的报价记录（保留客户报价单），二次确认
+async function clearRecords(){
+  if(!state.records.length){ toast('报价库已是空的'); return; }
+  if(!confirm('将删除本机全部已录入的报价记录（客户报价单保留）。建议先到「数据备份」导出备份。确认继续？')) return;
+  await Store.clear();
+  state.records = [];
+  state.undoStack = [];
+  toast('已清空全部报价记录');
+  router();
+}
+
+function downloadTemplate(){
+  const head = ['国家/地区','报价来源公司','渠道/线路','线路产品','计费方式(首重续重/阶梯单价)','首重kg','首重价¥','续重kg','续重价¥','单价¥/kg','单件限重','体积系数','参考时效','尺寸限制','一票/件要求','货物类型','备注'];
+  const sample = ['波兰','示例货代','波兰专线','波兰专线-普货','首重续重','0.5','35','0.5','12','','单件≤30kg','8000','7-12工作日','最长边≤100cm，长+2宽+2高≤300cm','一票一件/一票多件；单件最低12kg','普货','带电另询'];
+  const ws = XLSX.utils.aoa_to_sheet([head, sample]);
+  ws['!cols'] = head.map(()=>({wch:16}));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '报价模板');
+  XLSX.writeFile(wb, '报价录入模板.xlsx');
+}
+/* ================= 图片录入 ================= */
+function blankRecord(over={}){
+  return Object.assign({ id:null, company:'', carrier:'', product:'', country:'', priceType:'step',
+    firstWeight:0.5, firstPrice:'', stepWeight:0.5, stepPrice:'',
+    tiers:[{min:0,max:'',price:''}], maxWeight:'', sizeLimit:'', shipmentRule:'', volFactor:'', eta:'', goodsType:'', note:'', source:'' }, over);
+}
+function loadScript(src){
+  return new Promise((res,rej)=>{
+    if([...document.scripts].some(s=>s.src===src)) return res();
+    const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(new Error('脚本加载失败'));
+    document.head.appendChild(s);
+  });
+}
+let photoImg='', photoName='', photoOcr='';
+
+function renderPhoto(){
+  $('#main').innerHTML = `
+    <div class="topbar"><h1>图片录入</h1><span class="sub">上传报价截图，可识别文字辅助录入；离线时可直接看图手工填写</span></div>
+    <div class="grid-2">
+      <div class="panel">
+        <div class="dropzone" id="dzPhoto">
+          <div class="big">拖入报价截图，或点击选择</div>
+          <div class="small">支持 PNG / JPG / WebP，图片仅在本机预览，不上传服务器</div>
+          <input type="file" id="photoInput" accept="image/*" hidden>
+        </div>
+        <div id="photoPreview" style="margin-top:14px">
+          ${photoImg?`<img src="${photoImg}" style="max-width:100%;border-radius:8px;border:1px solid var(--border)">`:''}
+        </div>
+      </div>
+      <div class="panel">
+        <h2>识别与录入</h2>
+        <button class="btn" id="btnOcr" ${photoImg?'':'disabled'}>识别图中文字（需联网）</button>
+        <div class="field" style="margin-top:12px">
+          <label>识别结果（仅供对照，请核对价格后再保存）</label>
+          <textarea class="input" id="ocrText" rows="10" placeholder="点击识别后，图中文字会显示在这里…">${esc(photoOcr)}</textarea>
+        </div>
+        <div class="hint" style="margin:10px 0">识别结果可能有误，保存前请对照原图核对国家、渠道、重量段与价格。</div>
+        <button class="btn btn-primary" id="btnFromPhoto" ${photoImg?'':'disabled'}>对照图片新增报价</button>
+      </div>
+    </div>`;
+  const dz=$('#dzPhoto'), pi=$('#photoInput');
+  dz.onclick=()=>pi.click();
+  pi.onchange=e=>{ if(e.target.files[0]) readPhoto(e.target.files[0]); };
+  ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('hover');}));
+  ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('hover');}));
+  dz.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) readPhoto(f); });
+  $('#btnOcr').onclick=runOcr;
+  $('#btnFromPhoto').onclick=()=>openRecordModal(blankRecord({
+    source:photoName, note:(photoOcr?('图片识别参考：\n'+photoOcr):'')
+  }));
+}
+function readPhoto(file){
+  const r=new FileReader();
+  r.onload=()=>{ photoImg=r.result; photoName=file.name; photoOcr=''; renderPhoto(); };
+  r.readAsDataURL(file);
+}
+async function runOcr(){
+  const btn=$('#btnOcr'); btn.disabled=true; btn.textContent='识别中…';
+  try{
+    if(typeof Tesseract==='undefined'){
+      toast('首次使用正在加载识别组件…');
+      await loadScript('https://fastly.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js');
+    }
+    const worker = await Tesseract.createWorker(['chi_sim','eng'], 1, {logger:()=>{}});
+    const {data} = await worker.recognize(photoImg);
+    await worker.terminate();
+    photoOcr = (data.text||'').trim();
+    $('#ocrText').value = photoOcr;
+    toast('文字识别完成，请核对');
+  }catch(e){
+    toast('识别失败：当前可能处于离线状态，可手工录入','err');
+  }finally{ btn.disabled=false; btn.textContent='识别图中文字（需联网）'; }
+}
+/* ================= 比价查询 ================= */
+function parseLimitKg(text){ const m=String(text||'').match(/(\d+(?:\.\d+)?)/); return m?+m[1]:null; }
+let compareResults=[];
+
+function runCompare(){
+  const w = num(state.compare.weight);
+  const country = state.compare.country.trim().toLowerCase();
+  const company = state.compare.company;
+  compareResults = state.records.filter(r=>{
+    if(country && !r.country.toLowerCase().includes(country)) return false;
+    if(company && (r.company||r.carrier)!==company) return false;
+    return true;
+  }).map(r=>{
+    const b = w?priceBreakdown(r,w):null;
+    const price = b?b.total:null;
+    const limit = parseLimitKg(r.maxWeight);
+    const over = limit!=null && w!=null && w>limit;
+    return {r, price, over, b};
+  });
+  compareResults.sort((a,b)=>{
+    if(a.price==null&&b.price==null) return 0;
+    if(a.price==null) return 1; if(b.price==null) return -1;
+    return a.price-b.price;
+  });
+}
+
+function renderCompare(){
+  const companies = companyOptions();
+  $('#main').innerHTML = `
+    <div class="topbar"><h1>比价查询</h1><span class="sub">输入目的国与重量，按公司对比各渠道运费、限重、体积系数与时效</span></div>
+    <div class="panel">
+      <div class="row" style="align-items:flex-end">
+        <div class="field" style="max-width:220px">
+          <label>目的国家 / 地区 *</label>
+          <input class="input" id="cmpCountry" placeholder="如 波兰" value="${esc(state.compare.country)}">
+        </div>
+        <div class="field" style="max-width:180px">
+          <label>货物重量 (kg) *</label>
+          <input class="input" id="cmpWeight" type="number" step="0.1" min="0" placeholder="如 5.5" value="${esc(state.compare.weight)}">
+        </div>
+        <div class="field" style="max-width:220px">
+          <label>报价来源公司（可选）</label>
+          <select class="input" id="cmpCompany">
+            <option value="">全部公司</option>
+            ${companies.map(c=>`<option ${c===state.compare.company?'selected':''}>${esc(c)}</option>`).join('')}
+          </select>
+        </div>
+        <button class="btn btn-primary" id="cmpGo">查询比价</button>
+      </div>
+    </div>
+    <div id="cmpResult"></div>`;
+  $('#cmpGo').onclick=()=>{
+    state.compare.country=$('#cmpCountry').value;
+    state.compare.weight=$('#cmpWeight').value;
+    state.compare.company=$('#cmpCompany').value;
+    runCompare(); renderCompareResult();
+  };
+  if(compareResults.length) renderCompareResult();
+}
+
+function renderCompareResult(){
+  const w = num(state.compare.weight);
+  const priced = compareResults.filter(x=>x.price!=null);
+  const minPrice = priced.length?priced[0].price:null;
+  if(!compareResults.length){
+    $('#cmpResult').innerHTML = `<div class="panel"><div class="empty"><div class="big">没有匹配的报价</div>请检查国家名称，或先在「报价库 / 导入报价」中添加线路。</div></div>`;
+    return;
+  }
+  // 按来源公司分组，保留全局价格顺序
+  const groups=new Map();
+  compareResults.forEach(x=>{
+    const key=x.r.company||x.r.carrier||'未命名公司';
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(x);
+  });
+  const groupCards=[...groups.entries()].map(([company, items])=>{
+    const gPriced=items.filter(x=>x.price!=null);
+    const gMin=gPriced.length?gPriced[0].price:null;
+    const rows=items.map(x=>{
+      const r=x.r, b=x.b;
+      const isMin=x.price!=null && x.price===minPrice;
+      const gIsMin=x.price!=null && x.price===gMin;
+      const minBadge = isMin?'<span class="badge ok">全网最低</span>':gIsMin?'<span class="badge accent">本组最低</span>':'';
+      return `<tr>
+        <td><b>${esc(r.carrier)}</b></td>
+        <td>${esc(r.product)}</td>
+        <td>${esc(r.country)}</td>
+        <td class="num">
+          <b>${x.price==null?'无报价':fmtMoney(x.price)}</b> ${minBadge}
+          ${b?`<div class="small muted">均价 ¥${b.perKg}/kg</div>`:''}
+        </td>
+        <td class="num small">${b&&b.unitPrice!=null?`¥${b.unitPrice}/kg`:'—'}</td>
+        <td class="small">${b?`<span class="badge">${esc(b.methodLabel)}</span><div class="small muted">${esc(b.formula)}</div>`:'—'}</td>
+        <td class="small">${esc(r.maxWeight||'—')} ${x.over?'<span class="badge danger">超重</span>':''}</td>
+        <td class="small">${r.volFactor?('/'+esc(r.volFactor)):'—'}</td>
+        <td class="small">${esc(r.sizeLimit||'—')}</td>
+        <td class="small">${esc(r.shipmentRule||'—')}</td>
+        <td class="small">${esc(r.eta||'—')}</td>
+        <td class="nowrap">
+          <button class="btn btn-sm btn-primary" data-add="${r.id}" ${x.price==null?'disabled':''}>加入报价单</button>
+        </td>
+      </tr>`;
+    }).join('');
+    return `<div class="panel" style="margin-bottom:16px">
+      <div class="row" style="margin-bottom:12px;align-items:center;justify-content:space-between">
+        <h2 style="margin:0">${esc(company)}</h2>
+        <span class="row" style="gap:8px">
+          <span class="badge accent">${items.length} 条线路</span>
+          ${gMin!=null?`<span class="badge ok">本组最低 ${fmtMoney(gMin)}${w?` / ${w}kg`:''}</span>`:''}
+        </span>
+      </div>
+      <div style="overflow-x:auto">
+      <table class="grid">
+        <thead><tr>
+          <th>渠道</th><th>线路产品</th><th>目的国</th><th class="num">预估运费</th><th class="num">单价¥/kg</th><th>计价方式</th><th>单件限重</th><th>体积系数</th><th>尺寸限制</th><th>一票/件要求</th><th>时效</th><th>操作</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      </div>
+    </div>`;
+  }).join('');
+  $('#cmpResult').innerHTML = `
+    <div class="panel" style="margin-bottom:16px">
+      <div class="row" style="align-items:center">
+        <h2 style="margin:0">对比结果</h2>
+        <span class="badge accent">${compareResults.length} 条线路 · ${groups.size} 家公司</span>
+        ${minPrice!=null?`<span class="badge ok">全网最低 ${fmtMoney(minPrice)}${w?` / ${w}kg`:''}</span>`:''}
+      </div>
+    </div>
+    ${groupCards}`;
+  $$('[data-add]').forEach(b=>b.onclick=()=>{
+    const r = state.records.find(x=>x.id===b.dataset.add);
+    const price = w?calcPrice(r,w):null;
+    addToQuote(r, w, price);
+  });
+}
+
+function addToQuote(rec, weight, costPrice){
+  const exist = state.quote.items.find(it=>it.recordId===rec.id && it.weight===weight);
+  if(exist){ toast('该线路已在报价单中'); return; }
+  state.quote.items.push({
+    key:uid(), recordId:rec.id, company:rec.company||'', carrier:rec.carrier, product:rec.product, country:rec.country,
+    weight: weight??'', costPrice: costPrice??'', sellPrice: costPrice??'',
+    eta:rec.eta, maxWeight:rec.maxWeight, sizeLimit:rec.sizeLimit, shipmentRule:rec.shipmentRule||'', volFactor:rec.volFactor||'', goodsType:rec.goodsType, note:rec.note
+  });
+  persistQuote();
+  toast('已加入客户报价单');
+}
+function persistQuote(){ Store.setMeta('current-quote', state.quote); }
+let _pqTimer=null;
+function persistQuoteSoon(){ clearTimeout(_pqTimer); _pqTimer=setTimeout(persistQuote,250); }
+/* ================= 客户报价单 ================= */
+const markup = { mode:'pct', value:'30' };
+
+function renderQuote(){
+  const q = state.quote;
+  const costSum = q.items.reduce((s,it)=>s+(num(it.costPrice)||0),0);
+  const sellSum = q.items.reduce((s,it)=>s+(num(it.sellPrice)||0),0);
+  $('#main').innerHTML = `
+    <div class="topbar"><h1>客户报价单</h1><span class="sub">面向客户的售价在此调整，成本价仅本机可见</span></div>
+
+    <div class="panel">
+      <div class="grid-3">
+        <div class="field"><label>客户称呼 / 公司</label><input class="input" id="qCustomer" value="${esc(q.customer)}" placeholder="如 张女士 / 某某淘宝店"></div>
+        <div class="field"><label>报价日期</label><input class="input" id="qDate" type="date" value="${esc(q.date)}"></div>
+        <div class="field"><label>留言 / 备注（随报价单发客户）</label><input class="input" id="qRemark" value="${esc(q.remark)}" placeholder="如 报价有效期 7 天，含燃油附加费"></div>
+      </div>
+    </div>
+
+    <div class="panel no-print">
+      <h2>从渠道报价文件导入</h2>
+      <div class="row" style="align-items:flex-end;gap:12px;flex-wrap:wrap">
+        <div class="field" style="max-width:260px">
+          <label>报价来源（货代公司，可选）</label>
+          <input class="input" id="qImpCompany" placeholder="如 诚邮达、优意达">
+        </div>
+        <button class="btn btn-primary" id="qImportFile">选择报价文件导入</button>
+        <input type="file" id="qFileInput" accept=".xlsx,.xls,.csv" hidden>
+        <span class="hint">导入线路先进入下方报价单，可逐条改售价，或用上方统一加价批量调整。</span>
+      </div>
+    </div>
+
+    <div class="panel no-print">
+      <h2>统一加价</h2>
+      <div class="row" style="align-items:flex-end">
+        <div class="field" style="max-width:200px">
+          <label>加价方式</label>
+          <select class="input" id="mkMode">
+            <option value="pct" ${markup.mode==='pct'?'selected':''}>按成本百分比加价</option>
+            <option value="perkg" ${markup.mode==='perkg'?'selected':''}>每公斤加固定金额</option>
+            <option value="peritem" ${markup.mode==='peritem'?'selected':''}>每票加固定金额</option>
+          </select>
+        </div>
+        <div class="field" style="max-width:160px">
+          <label>加价数值</label>
+          <input class="input" id="mkValue" type="number" step="0.01" value="${esc(markup.value)}">
+        </div>
+        <button class="btn btn-primary" id="mkApply">应用到全部条目</button>
+        <span class="hint">加价只调整售价，不会改动报价库里的原始成本价。</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="margin-bottom:12px;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">报价条目（${q.items.length}）</h2>
+        <div class="row no-print">
+          <button class="btn" id="qClear">清空报价单</button>
+          <button class="btn" id="qPrint">打印</button>
+          <button class="btn btn-primary" id="qExport">导出 Excel 报价表</button>
+        </div>
+      </div>
+      ${q.items.length===0 ? `<div class="empty"><div class="big">报价单还是空的</div>到「比价查询」选中线路后点击「加入报价单」</div>` : `
+      <div style="overflow-x:auto">
+      <table class="grid">
+        <thead><tr>
+          <th>公司 / 渠道 / 产品</th><th>目的国</th><th class="num">重量(kg)</th><th class="num cost-col">成本(内部)</th><th class="num">客户报价(¥)</th><th>时效 / 限重 / 尺寸 / 规则</th><th class="no-print">操作</th>
+        </tr></thead>
+        <tbody>
+        ${q.items.map(it=>`
+          <tr>
+            <td>${it.company&&it.company!==it.carrier?`<div class="small muted">${esc(it.company)}</div>`:''}<b>${esc(it.carrier)}</b><div class="small muted">${esc(it.product)}</div></td>
+            <td>${esc(it.country)}</td>
+            <td class="num">${esc(it.weight||'—')}</td>
+            <td class="num cost-col muted">${num(it.costPrice)!=null?fmtMoney(it.costPrice):'—'}</td>
+            <td class="num"><input class="input tag-input q-sell" data-key="${it.key}" type="number" step="0.01" value="${esc(it.sellPrice)}"></td>
+            <td class="small">
+              ${it.rateText?`<div class="muted">费率：${esc(it.rateText)}</div>`:''}
+              <div>${esc(it.eta||'—')}${it.maxWeight?` · 限重${esc(it.maxWeight)}`:''}${it.volFactor?` · /${esc(it.volFactor)}`:''}</div>
+              ${it.sizeLimit?`<div class="muted">尺寸：${esc(it.sizeLimit)}</div>`:''}
+              ${it.shipmentRule?`<div class="muted">${esc(it.shipmentRule)}</div>`:''}
+            </td>
+            <td class="no-print"><button class="btn btn-sm btn-danger" data-del="${it.key}">移除</button></td>
+          </tr>`).join('')}
+        </tbody>
+        <tfoot><tr>
+          <td colspan="3" class="right"><b>合计</b></td>
+          <td class="num cost-col muted"><b>${fmtMoney(costSum)}</b></td>
+          <td class="num"><b>${fmtMoney(sellSum)}</b></td>
+          <td colspan="2"></td>
+        </tr></tfoot>
+      </table>
+      </div>`}
+    </div>`;
+
+  // 绑定
+  $('#qCustomer').oninput=e=>{q.customer=e.target.value;persistQuoteSoon();};
+  $('#qDate').oninput=e=>{q.date=e.target.value;persistQuoteSoon();};
+  $('#qRemark').oninput=e=>{q.remark=e.target.value;persistQuoteSoon();};
+  $('#mkMode').onchange=e=>markup.mode=e.target.value;
+  $('#mkValue').oninput=e=>markup.value=e.target.value;
+  $('#mkApply').onclick=applyMarkup;
+  $('#qClear').onclick=()=>{ if(!q.items.length)return; if(confirm('确认清空当前报价单？')){ q.items=[]; persistQuote(); renderQuote(); } };
+  $('#qPrint').onclick=()=>window.print();
+  $('#qExport').onclick=exportQuoteExcel;
+  $('#qImportFile').onclick=()=>$('#qFileInput').click();
+  $('#qFileInput').onchange=e=>{ const f=e.target.files[0]; if(f) importQuoteFile(f); e.target.value=''; };
+  $$('.q-sell').forEach(inp=>inp.onchange=()=>{
+    const it=q.items.find(x=>x.key===inp.dataset.key);
+    it.sellPrice=num(inp.value); persistQuote(); renderQuote();
+  });
+  $$('[data-del]').forEach(b=>b.onclick=()=>{
+    q.items=q.items.filter(x=>x.key!==b.dataset.del); persistQuote(); renderQuote();
+  });
+}
+
+function applyMarkup(){
+  const val=num(markup.value);
+  if(val==null){ toast('请输入加价数值','err'); return; }
+  state.quote.items.forEach(it=>{
+    const cost=num(it.costPrice); if(cost==null) return;
+    if(markup.mode==='pct') it.sellPrice=+(cost*(1+val/100)).toFixed(2);
+    else if(markup.mode==='perkg') it.sellPrice=+(cost+val*(num(it.weight)||0)).toFixed(2);
+    else it.sellPrice=+(cost+val).toFixed(2);
+  });
+  persistQuote(); renderQuote(); toast('已统一加价');
+}
+
+async function importQuoteFile(file){
+  const companyEl=$('#qImpCompany');
+  const company=companyEl?companyEl.value.trim():'';
+  const res=await parseFileToDrafts(file, company);
+  if(res.error){ toast(res.error,'err'); return; }
+  const drafts=res.drafts.filter(d=>
+    (d.firstPrice!=null&&d.firstPrice!=='') ||
+    (d.stepPrice!=null&&d.stepPrice!=='') ||
+    (Array.isArray(d.tiers)&&d.tiers.length)
+  );
+  if(!drafts.length){ toast('未识别到可导入的报价线路','err'); return; }
+  let added=0, dup=0;
+  drafts.forEach(d=>{
+    const key=draftKey(d);
+    if(state.quote.items.some(it=>draftKey(it)===key)){ dup++; return; }
+    state.quote.items.push({
+      key:uid(), recordId:null,
+      company:d.company||'', carrier:d.carrier, product:d.product, country:d.country,
+      weight:'', costPrice:'', sellPrice:'',
+      rateText:rateSummary(d), priceType:d.priceType,
+      firstWeight:d.firstWeight, firstPrice:d.firstPrice,
+      stepWeight:d.stepWeight, stepPrice:d.stepPrice, tiers:d.tiers||[],
+      eta:d.eta, maxWeight:d.maxWeight, sizeLimit:d.sizeLimit,
+      shipmentRule:d.shipmentRule||'', volFactor:d.volFactor||'',
+      goodsType:d.goodsType, note:d.note
+    });
+    added++;
+  });
+  persistQuote(); renderQuote();
+  toast(`已导入 ${added} 条${dup?`，跳过重复 ${dup} 条`:''}`);
+}
+
+function exportQuoteExcel(){
+  const q=state.quote;
+  if(!q.items.length){ toast('报价单为空，无法导出','err'); return; }
+  const sellSum=q.items.reduce((s,it)=>s+(num(it.sellPrice)||0),0);
+  const aoa=[
+    ['国际集运报价单'],
+    [`客户：${q.customer||'—'}`, `日期：${q.date||today()}`],
+    [],
+    ['序号','目的国家/地区','来源公司','渠道','线路产品','重量(kg)','报价(¥)','参考时效','单件限重','体积系数','尺寸限制','一票/件要求','备注'],
+  ];
+  q.items.forEach((it,i)=>aoa.push([
+    i+1, it.country, it.company||'', it.carrier, it.product, it.weight??'', it.sellPrice??'',
+    it.eta||'', it.maxWeight||'', it.volFactor?('/'+it.volFactor):'', it.sizeLimit||'', it.shipmentRule||'', it.note||''
+  ]));
+  aoa.push([]);
+  aoa.push(['合计','','','','', sellSum.toFixed(2)]);
+  if(q.remark) aoa.push([`备注：${q.remark}`]);
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=[{wch:6},{wch:14},{wch:16},{wch:16},{wch:20},{wch:10},{wch:12},{wch:12},{wch:14},{wch:10},{wch:22},{wch:22},{wch:24}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'报价单');
+  XLSX.writeFile(wb, `报价单_${q.customer||'客户'}_${q.date||today()}.xlsx`);
+  toast('Excel 报价表已导出');
+}
+/* ================= 数据备份 ================= */
+function renderBackup(){
+  $('#main').innerHTML = `
+    <div class="topbar"><h1>数据备份</h1><span class="sub">所有数据保存在本机浏览器，建议定期导出备份文件</span></div>
+    <div class="grid-3">
+      <div class="panel"><div class="muted small">报价记录</div><div style="font-size:24px;font-weight:700;margin-top:4px">${state.records.length} 条</div></div>
+      <div class="panel"><div class="muted small">报价单条目</div><div style="font-size:24px;font-weight:700;margin-top:4px">${state.quote.items.length} 条</div></div>
+      <div class="panel"><div class="muted small">存储方式</div><div style="font-size:14px;margin-top:6px">浏览器本地数据库（IndexedDB），无需联网</div></div>
+    </div>
+    <div class="panel">
+      <h2>备份与恢复</h2>
+      <div class="row">
+        <button class="btn btn-primary" id="bkExport">导出全部数据（JSON）</button>
+        <button class="btn" id="bkImport">从备份文件恢复</button>
+        <input type="file" id="bkFile" accept=".json" hidden>
+        <button class="btn btn-danger" id="bkClear">清空全部数据</button>
+      </div>
+      <div class="hint" style="margin-top:12px">更换电脑时，先在旧电脑导出 JSON 备份，再在新电脑打开本软件并导入即可。清除浏览器缓存会删除本地数据，请及时备份。</div>
+    </div>`;
+  $('#bkExport').onclick=exportBackup;
+  $('#bkImport').onclick=()=>$('#bkFile').click();
+  $('#bkFile').onchange=e=>{ if(e.target.files[0]) importBackup(e.target.files[0]); };
+  $('#bkClear').onclick=clearAll;
+}
+function exportBackup(){
+  const data={version:1, exportedAt:new Date().toISOString(), records:state.records, quote:state.quote};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`报价备份_${today()}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('备份文件已导出');
+}
+async function importBackup(file){
+  try{
+    const data=JSON.parse(await file.text());
+    if(!Array.isArray(data.records)) throw new Error('备份格式不正确');
+    if(!confirm(`备份包含 ${data.records.length} 条报价，导入将覆盖当前全部数据，是否继续？`)) return;
+    await Store.clear();
+    await Store.bulkPut(data.records);
+    state.records=data.records;
+    if(data.quote){ state.quote=Object.assign(state.quote,data.quote); persistQuote(); }
+    toast('备份已恢复'); router();
+  }catch(e){ toast('导入失败：'+e.message,'err'); }
+}
+async function clearAll(){
+  if(!confirm('将删除本机全部报价记录与报价单，建议先导出备份。确认继续？')) return;
+  if(!confirm('再次确认：全部数据将被删除且不可恢复。')) return;
+  await Store.clear();
+  state.records=[];
+  state.quote={customer:'',date:today(),remark:'',items:[]};
+  persistQuote(); renderBackup(); toast('已清空全部数据');
+}
+
+/* ================= 启动 ================= */
+router(); // 先渲染界面，避免本地存储读取异常时首屏空壳
+(async function init(){
+  state.records = await Store.all().catch(()=>[]);
+  const savedQuote = await Store.getMeta('current-quote').catch(()=>null);
+  if(savedQuote) state.quote = Object.assign(state.quote, savedQuote);
+  router();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').catch(err => {
+      console.warn('SW registration failed:', err);
+    });
+  });
+}
+</script>
+</body>
+</html>
