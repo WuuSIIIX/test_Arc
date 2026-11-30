@@ -1,17 +1,20 @@
-const CACHE_NAME = 'freight-quote-v1';
+const CACHE_NAME = 'freight-quote-v2';
+
+const base = new URL('.', self.location.href).pathname;
 const PRECACHE_URLS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './xlsx.full.min.js',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  base,
+  base + 'index.html',
+  base + 'manifest.json',
+  base + 'xlsx.full.min.js',
+  base + 'icons/icon-192.png',
+  base + 'icons/icon-512.png'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE_URLS))
       .then(() => self.skipWaiting())
+      .catch(err => console.warn('SW install failed:', err))
   );
 });
 
@@ -26,7 +29,6 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
   const url = new URL(req.url);
-
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
@@ -35,7 +37,7 @@ self.addEventListener('fetch', event => {
         const copy = res.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
         return res;
-      }).catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
+      }).catch(() => caches.match(req).then(r => r || caches.match(base + 'index.html')))
     );
     return;
   }
