@@ -137,13 +137,13 @@ table.grid .num{text-align:right;font-variant-numeric:tabular-nums}
   .cost-col{display:none}
 }
 @media (max-width:860px){
-  .side{position:static;width:100%;flex-direction:row;overflow-x:auto;align-items:center}
+  .side{position:static;width:100%;flex-direction:column;overflow:visible;align-items:stretch}
   .app{flex-direction:column}
   .main{margin-left:0;padding:18px}
-  .side-logo{flex:none;padding:10px 12px;border-bottom:none}
+  .side-logo{flex:none;padding:10px 12px;border-bottom:none;display:flex;align-items:center;gap:8px}
   .side-logo .t2{display:none}
-  .nav{flex-direction:row;flex:1;overflow-x:auto}
-  .nav-item{white-space:nowrap;flex:none}
+  .nav{flex-direction:row;flex-wrap:wrap;flex:1;gap:0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .nav-item{white-space:nowrap;flex:none;-webkit-tap-highlight-color:transparent}
   .grid-2,.grid-3{grid-template-columns:1fr}
   input,select,textarea{font-size:16px}
 }
@@ -304,7 +304,18 @@ function renderNav(){
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${n.icon}"/></svg>
       <span>${n.name}</span>
     </button>`).join('');
-  $$('#nav .nav-item').forEach(b=>b.onclick=()=>{ location.hash = b.dataset.v; });
+  let lastTouchNav = 0;
+  $$('#nav .nav-item').forEach(b=>{
+    b.addEventListener('touchend', e=>{
+      if(e.changedTouches.length===1){
+        location.hash = b.dataset.v;
+        lastTouchNav = Date.now();
+      }
+    }, {passive:true});
+    b.addEventListener('click', ()=>{
+      if(Date.now()-lastTouchNav > 300) location.hash = b.dataset.v;
+    });
+  });
 }
 function router(){
   state.view = (location.hash||'#library').replace(/^#\/?/, '') || 'library';
