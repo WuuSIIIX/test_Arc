@@ -1024,7 +1024,7 @@ let photoImg='', photoName='', photoOcr='';
 
 function renderPhoto(){
   $('#main').innerHTML = `
-    <div class="topbar"><h1>图片录入</h1><span class="sub">上传报价截图，可识别文字辅助录入；离线时可直接看图手工填写</span></div>
+    <div class="topbar"><h1>图片录入</h1><span class="sub">上传报价截图 → 自动识别文字 → 预览 → 确认导入，全程无需手工填表</span></div>
     <div class="grid-2">
       <div class="panel">
         <div class="dropzone" id="dzPhoto">
@@ -1038,15 +1038,21 @@ function renderPhoto(){
       </div>
       <div class="panel">
         <h2>识别与录入</h2>
-        <button class="btn" id="btnOcr" ${photoImg?'':'disabled'}>识别图中文字（需联网）</button>
-        <div class="field" style="margin-top:12px">
-          <label>识别结果（仅供对照，请核对价格后再保存）</label>
-          <textarea class="input" id="ocrText" rows="10" placeholder="点击识别后，图中文字会显示在这里…">${esc(photoOcr)}</textarea>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="btnOcr" ${photoImg?'':'disabled'}>识别图中文字</button>
+          <button class="btn" id="btnFromPhoto" ${photoImg?'':'disabled'}>对照图片手工新增</button>
         </div>
-        <div class="hint" style="margin:10px 0">识别结果可能有误，保存前请对照原图核对国家、渠道、重量段与价格。</div>
-        <button class="btn btn-primary" id="btnFromPhoto" ${photoImg?'':'disabled'}>对照图片新增报价</button>
+        <div class="field" style="margin-top:12px">
+          <label>OCR 原始识别结果（可手工修正后再解析）</label>
+          <textarea class="input" id="ocrText" rows="8" placeholder="点击识别后，图中文字会显示在这里…可手工修正错字，然后点「重新解析」">${esc(photoOcr)}</textarea>
+        </div>
+        <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-sm" id="btnReParse" ${photoOcr?'':'disabled'}>重新解析文字</button>
+        </div>
+        <div class="hint" style="margin:10px 0">识别结果可能有误，预览表格里请核对国家、渠道、价格等字段，确认无误再点「确认导入」。</div>
       </div>
-    </div>`;
+    </div>
+    <div id="previewArea" style="margin-top:16px"></div>`;
   const dz=$('#dzPhoto'), pi=$('#photoInput');
   dz.onclick=()=>pi.click();
   pi.onchange=e=>{ if(e.target.files[0]) readPhoto(e.target.files[0]); };
@@ -1057,6 +1063,19 @@ function renderPhoto(){
   $('#btnFromPhoto').onclick=()=>openRecordModal(blankRecord({
     source:photoName, note:(photoOcr?('图片识别参考：\n'+photoOcr):'')
   }));
+  $('#btnReParse').onclick=()=>{
+    photoOcr = $('#ocrText').value;
+    if(!photoOcr.trim()){ toast('没有可解析的文字','err'); return; }
+    const drafts = parseOcrTextToDrafts(photoOcr);
+    if(drafts.length){
+      state.pendingRows = drafts;
+      renderImportPreview({country:'国家/地区',company:'报价来源',carrier:'渠道',product:'线路产品',eta:'时效',maxWeight:'限重',volFactor:'体积系数',sizeLimit:'尺寸限制',goodsType:'货物类型',note:'备注'}, '图片识别（手工修正）');
+      toast(`解析成功，共 ${drafts.length} 条报价`);
+    } else {
+      toast('未能自动提取报价数据，请检查文字内容格式','err');
+    }
+  };
+  if(state.pendingRows.length) renderImportPreview(state.lastMap, state.lastHeader);
 }
 function readPhoto(file){
   const r=new FileReader();
@@ -1088,6 +1107,126 @@ async function runOcr(){
     const msg = e.message ? '识别失败：'+e.message : '识别失败，请重试';
     toast(msg, 'err');
   }finally{ btn.disabled=false; btn.textContent='识别图中文字'; }
+  if(photoOcr){
+    const drafts = parseOcrTextToDrafts(photoOcr);
+    if(drafts.length){
+      state.pendingRows = drafts;
+      state.pendingSource = photoName;
+      renderImportPreview({country:'国家/地区',company:'报价来源',carrier:'渠道',product:'线路产品',eta:'时效',maxWeight:'限重',volFactor:'体积系数',sizeLimit:'尺寸限制',goodsType:'货物类型',note:'备注'}, '图片识别');
+      setTimeout(()=>document.querySelector('#previewArea')?.scrollIntoView({behavior:'smooth'}),100);
+    } else {
+      toast('识别到文字但未能自动提取报价数据，请核对后手工填写','err');
+    }
+  }
+}
+
+function parseOcrTextToDrafts(text){
+  const lines = String(text||'').split(/\r?\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
+  if(!lines.length) return [];
+  let company='', carrier='';
+  for(const l of lines){
+    if(!company && /诚邮达|优意达|SENSE UNITED|云途|燕文|燕航|递四方|4PX|万邑通|皇家物流|冠捷|深圳.*物流|国际.*物流/.test(l)){ company=l.match(/([\u4e00-\u9fa5A-Za-z]+(?:物流|货代|科技|供应链))/)?.[1] || l; continue; }
+    if(!carrier && /航空|水陆路|海运|SAL|包裹|小包|专线|快递/.test(l) && l.length<20 && !/\d/.test(l)){ carrier=l; }
+  }
+  let headerIdx=-1, colOrder=null;
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i];
+    const hasCountry=/国家|目的地|目的国|country/i.test(l);
+    const hasFirst=/首重|首kg/.test(l);
+    const hasStep=/续重|续kg/.test(l);
+    if((hasFirst||hasStep) && hasCountry){ headerIdx=i; break; }
+    if(hasFirst && /价格|运费|报价/.test(l)){ headerIdx=i; break; }
+  }
+  if(headerIdx>=0){
+    const headers = lines[headerIdx].split(/[\s\t|｜·]+/).map(s=>s.trim()).filter(Boolean);
+    colOrder = headers.map(h=>classifyColumn(h));
+  }
+  const drafts=[];
+  let lastCountry='', lastCarrier=carrier, lastProduct='';
+  const dataStart = headerIdx>=0 ? headerIdx+1 : 0;
+  const skipCountries = /国家|目的地|目的国|country/i;
+  for(let i=dataStart;i<lines.length;i++){
+    const line = lines[i];
+    if(line.length<2) continue;
+    if(/合计|总计|备注|说明|价格表|报价表|渠道/.test(line) && line.length<15 && !/\d/.test(line)) continue;
+    let parts;
+    if(colOrder && colOrder.some(c=>c!=null)){
+      parts = line.split(/[\s\t|｜·]+/).map(s=>s.trim()).filter(Boolean);
+    } else {
+      parts = line.split(/[\s\t|｜·]+/).map(s=>s.trim()).filter(Boolean);
+    }
+    if(!parts.length) continue;
+    let country='', firstPrice=null, stepPrice=null, eta='', maxWeight='', volFactor='', product='', goodsType='', note='';
+    if(colOrder && colOrder.some(c=>c!=null)){
+      colOrder.forEach((c,k)=>{
+        if(k>=parts.length) return;
+        const v = parts[k];
+        if(!v) return;
+        switch(c){
+          case 'country': if(isValidCountry(v)||splitCountries(v).some(isValidCountry)) country=v; break;
+          case 'firstPrice': firstPrice=strictNum(v); break;
+          case 'stepPrice': stepPrice=strictNum(v); break;
+          case 'eta': eta=v.match(/\d.*天|\d.*日|\d-?\d.*天|工作日/i)?.[0] || v; break;
+          case 'maxWeight': maxWeight=v; break;
+          case 'volFactor': volFactor=volFactorIn(v)||''; break;
+          case 'product': product=v; break;
+          case 'goodsType': goodsType=v; break;
+          case 'note': note=v; break;
+        }
+      });
+    }
+    if(!country){
+      for(const p of parts){
+        const cs = splitCountries(p);
+        if(cs.some(isValidCountry)){ country=p; break; }
+      }
+    }
+    if(!product){
+      for(const p of parts){
+        if(/航空|水陆路|海运|SAL|包裹|专线|快递/.test(p) && !/\d/.test(p)){ carrier=carrier||p; break; }
+      }
+    }
+    if(firstPrice==null && stepPrice==null){
+      const nums = parts.map(p=>strictNum(p)).filter(n=>n!=null);
+      if(nums.length>=2){ firstPrice=nums[0]; stepPrice=nums[1]; }
+      else if(nums.length===1 && country){ firstPrice=nums[0]; }
+    }
+    if(!country) continue;
+    if(skipCountries.test(country)) continue;
+    if(!isValidCountry(country) && !splitCountries(country).some(isValidCountry)) continue;
+    countries: for(const c of splitCountries(country)){
+      if(!isValidCountry(c)) continue;
+      if(firstPrice!=null || stepPrice!=null){
+        drafts.push({
+          id:uid(), company, carrier:carrier||lastCarrier||'图片识别', product:product||lastProduct||country, country:c,
+          priceType:(firstPrice!=null||stepPrice!=null)?'step':'tier',
+          firstWeight:0.5, firstPrice:firstPrice??'', stepWeight:1, stepPrice:stepPrice??'',
+          tiers:[], maxWeight, sizeLimit:'', shipmentRule:'', volFactor:volFactor||'', eta, goodsType, note,
+          source:photoName||'图片识别', updatedAt:Date.now()
+        });
+      }
+    }
+    lastCountry=country; if(product) lastProduct=product;
+  }
+  if(!drafts.length){
+    for(const line of lines){
+      const countries = [];
+      for(const word of line.split(/[\s\t|｜·]+/)){
+        if(isValidCountry(word) || splitCountries(word).some(isValidCountry)) countries.push(...splitCountries(word).filter(isValidCountry));
+      }
+      if(!countries.length) continue;
+      const nums = line.match(/\d+(?:\.\d+)?/g)?.map(Number)||[];
+      if(nums.length>=2){
+        countries.forEach(c=>drafts.push({
+          id:uid(), company, carrier:carrier||'图片识别', product:c, country:c,
+          priceType:'step', firstWeight:0.5, firstPrice:nums[0], stepWeight:1, stepPrice:nums[1],
+          tiers:[], maxWeight:'', sizeLimit:'', shipmentRule:'', volFactor:'', eta:'', goodsType:'', note:line,
+          source:photoName||'图片识别', updatedAt:Date.now()
+        }));
+      }
+    }
+  }
+  return drafts;
 }
 /* ================= 比价查询 ================= */
 function parseLimitKg(text){ const m=String(text||'').match(/(\d+(?:\.\d+)?)/); return m?+m[1]:null; }
