@@ -1,4 +1,5 @@
-const CACHE_NAME = 'freight-quote-v2';
+const CACHE_NAME = 'freight-quote-v3';
+const VERSION = '2026-12-02';
 
 const base = new URL('.', self.location.href).pathname;
 const PRECACHE_URLS = [
@@ -33,7 +34,7 @@ self.addEventListener('fetch', event => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).then(res => {
+      fetch(req, {cache:'no-cache'}).then(res => {
         const copy = res.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
         return res;
