@@ -1008,10 +1008,15 @@ function blankRecord(over={}){
     firstWeight:0.5, firstPrice:'', stepWeight:0.5, stepPrice:'',
     tiers:[{min:0,max:'',price:''}], maxWeight:'', sizeLimit:'', shipmentRule:'', volFactor:'', eta:'', goodsType:'', note:'', source:'' }, over);
 }
-function loadScript(src){
+function loadScript(src, timeout=15000){
   return new Promise((res,rej)=>{
-    if([...document.scripts].some(s=>s.src===src)) return res();
-    const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(new Error('脚本加载失败'));
+    const existing=[...document.scripts].find(s=>s.src===src||s.src.endsWith(src.split('/').pop()));
+    if(existing){ if(window.Tesseract!==undefined) return res(); }
+    const s=document.createElement('script'); s.src=src;
+    let done=false;
+    const timer=setTimeout(()=>{ if(!done){done=true; rej(new Error('加载超时'));} },timeout);
+    s.onload=()=>{ if(!done){done=true; clearTimeout(timer); res();} };
+    s.onerror=()=>{ if(!done){done=true; clearTimeout(timer); rej(new Error('脚本加载失败'));} };
     document.head.appendChild(s);
   });
 }
@@ -1062,17 +1067,32 @@ async function runOcr(){
   const btn=$('#btnOcr'); btn.disabled=true; btn.textContent='识别中…';
   try{
     if(typeof Tesseract==='undefined'){
-      toast('首次使用正在加载识别组件…');
-      await loadScript('https://fastly.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js');
+      toast('首次使用正在加载识别组件（约 2-5MB）…');
+      const cdns = [
+        'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js',
+        'https://unpkg.com/tesseract.js@5.1.0/dist/tesseract.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.0/tesseract.min.js'
+      ];
+      let loaded=false, lastErr=null;
+      for(const cdn of cdns){
+        try{ await loadScript(cdn, 20000); if(typeof Tesseract!=='undefined'){loaded=true; break;} }
+        catch(e){ lastErr=e; }
+      }
+      if(!loaded) throw new Error('OCR 组件加载失败（请检查网络或 VPN）');
     }
+    toast('加载中文识别模型（约 7MB，首次慢）…');
     const worker = await Tesseract.createWorker(['chi_sim','eng'], 1, {logger:()=>{}});
     const {data} = await worker.recognize(photoImg);
     await worker.terminate();
     photoOcr = (data.text||'').trim();
     $('#ocrText').value = photoOcr;
-    toast('文字识别完成，请核对');
+    toast('识别完成，请核对后保存');
   }catch(e){
-    toast('识别失败：当前可能处于离线状态，可手工录入','err');
+    console.error('[OCR Error]', e);
+    const msg = e.message==='加载超时' ? '网络较慢，识别组件加载超时，请重试'
+              : e.message ? '识别失败：'+e.message
+              : '识别失败，请检查网络后重试';
+    toast(msg, 'err');
   }finally{ btn.disabled=false; btn.textContent='识别图中文字（需联网）'; }
 }
 /* ================= 比价查询 ================= */
