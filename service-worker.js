@@ -1,5 +1,5 @@
-const CACHE_NAME = 'freight-quote-v3';
-const VERSION = '2026-12-02';
+const CACHE_NAME = 'freight-quote-v4';
+const VERSION = '2026-12-02-ocr';
 
 const base = new URL('.', self.location.href).pathname;
 const PRECACHE_URLS = [

@@ -1066,22 +1066,18 @@ function readPhoto(file){
 async function runOcr(){
   const btn=$('#btnOcr'); btn.disabled=true; btn.textContent='识别中…';
   try{
+    const base = new URL('.', location.href).pathname.replace(/\/?$/, '/');
     if(typeof Tesseract==='undefined'){
-      toast('首次使用正在加载识别组件（约 2-5MB）…');
-      const cdns = [
-        'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js',
-        'https://unpkg.com/tesseract.js@5.1.0/dist/tesseract.min.js',
-        'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.0/tesseract.min.js'
-      ];
-      let loaded=false, lastErr=null;
-      for(const cdn of cdns){
-        try{ await loadScript(cdn, 20000); if(typeof Tesseract!=='undefined'){loaded=true; break;} }
-        catch(e){ lastErr=e; }
-      }
-      if(!loaded) throw new Error('OCR 组件加载失败（请检查网络或 VPN）');
+      toast('加载识别组件…');
+      await loadScript(base+'ocr/tesseract.min.js', 15000);
+      if(typeof Tesseract==='undefined') throw new Error('tesseract.min.js 加载失败');
     }
-    toast('加载中文识别模型（约 7MB，首次慢）…');
-    const worker = await Tesseract.createWorker(['chi_sim','eng'], 1, {logger:()=>{}});
+    toast('加载中文识别模型（首次约需 10MB）…');
+    const worker = await Tesseract.createWorker(['chi_sim','eng'], 1, {
+      langPath: base+'ocr',
+      corePath: base+'ocr/tesseract-core.wasm.js',
+      logger: ()=>{}
+    });
     const {data} = await worker.recognize(photoImg);
     await worker.terminate();
     photoOcr = (data.text||'').trim();
@@ -1089,11 +1085,9 @@ async function runOcr(){
     toast('识别完成，请核对后保存');
   }catch(e){
     console.error('[OCR Error]', e);
-    const msg = e.message==='加载超时' ? '网络较慢，识别组件加载超时，请重试'
-              : e.message ? '识别失败：'+e.message
-              : '识别失败，请检查网络后重试';
+    const msg = e.message ? '识别失败：'+e.message : '识别失败，请重试';
     toast(msg, 'err');
-  }finally{ btn.disabled=false; btn.textContent='识别图中文字（需联网）'; }
+  }finally{ btn.disabled=false; btn.textContent='识别图中文字'; }
 }
 /* ================= 比价查询 ================= */
 function parseLimitKg(text){ const m=String(text||'').match(/(\d+(?:\.\d+)?)/); return m?+m[1]:null; }
