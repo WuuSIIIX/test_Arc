@@ -869,8 +869,10 @@ async function doParse(file, company){
 // 文件先暂存，等用户填写来源公司后再识别
 function stageFile(file){
   state.pendingFile=file;
-  const base=file.name.replace(/\.(xlsx|xls|csv)$/i,'');
-  if(!$('#impCompany').value.trim()) $('#impCompany').value=base;
+  if(!$('#impCompany').value.trim()){
+    const meta = extractMetaFromName(file.name);
+    $('#impCompany').value = meta.company || file.name.replace(/\.(xlsx|xls|csv)$/i,'');
+  }
   $('#impGo').disabled=false;
   $('#impFileLabel').textContent=`已选择：${file.name}`;
 }
@@ -919,31 +921,65 @@ function renderImport(){
 function renderImportPreview(map, header){
   state.lastMap=map; state.lastHeader=header;
   const cols = Object.keys(map).map(f=>`<span class="badge accent">${fieldLabel[f]||f}</span>`).join(' ');
-  const rows = state.pendingRows.map(d=>{
+  const companies = knownCompanies();
+  const rows = state.pendingRows.map((d,i)=>{
     const exist = existingMatch(d);
     const status = d.invalid ? '<span class="badge danger">跳过</span>' : exist ? '<span class="badge warn">更新</span>' : '<span class="badge ok">新增</span>';
     const rate = d.invalid ? esc(d.invalid) : esc(rateSummary(d));
     return `<tr>
-      <td><b>${esc(d.country)||'—'}</b></td><td>${esc(d.company||d.carrier)||'—'}</td><td>${esc(d.carrier)||'—'}</td><td>${esc(d.product)||'—'}</td>
-      <td class="small">${rate}</td><td class="small">${esc(d.maxWeight||'—')}</td><td class="small">${esc(d.volFactor?('/'+d.volFactor):'—')}</td><td class="small">${esc([d.sizeLimit,d.shipmentRule].filter(Boolean).join('；')||'—')}</td><td class="small">${esc(d.eta||'—')}</td>
+      <td><input class="input row-edit" data-i="${i}" data-k="country" value="${esc(d.country)}" placeholder="国家"></td>
+      <td><input class="input row-edit" data-i="${i}" data-k="company" value="${esc(d.company)}" list="co-list" placeholder="公司"></td>
+      <td><input class="input row-edit" data-i="${i}" data-k="carrier" value="${esc(d.carrier)}" placeholder="渠道"></td>
+      <td><input class="input row-edit" data-i="${i}" data-k="product" value="${esc(d.product)}" placeholder="线路"></td>
+      <td class="small" style="white-space:nowrap">
+        <input class="input row-edit" data-i="${i}" data-k="firstPrice" value="${esc(d.firstPrice)}" placeholder="首重价" style="width:70px" type="number" step="0.01">
+        <input class="input row-edit" data-i="${i}" data-k="stepPrice" value="${esc(d.stepPrice)}" placeholder="续重价" style="width:70px" type="number" step="0.01">
+      </td>
+      <td class="small"><input class="input row-edit" data-i="${i}" data-k="maxWeight" value="${esc(d.maxWeight)}" placeholder="限重" style="width:60px"></td>
+      <td class="small"><input class="input row-edit" data-i="${i}" data-k="eta" value="${esc(d.eta)}" placeholder="时效" style="width:60px"></td>
+      <td class="small" style="white-space:nowrap">${rate}</td>
       <td>${status}</td></tr>`;
   }).join('');
+  const coList = companies.length ? `<datalist id="co-list">${companies.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>` : '';
   $('#previewArea').innerHTML = `
     <div class="panel">
-      <h2>识别到的列 <span class="muted small">${cols||'无'}${header?` · 工作表：${esc(header)}`:''}</span></h2>
+      <h2>识别结果（可直接点击表格修改） <span class="muted small">${cols||'无'}${header?` · 来源：${esc(header)}`:''}</span></h2>
+      <div class="row" style="margin:8px 0 12px;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <div class="field" style="max-width:200px;margin:0"><label>批量改公司</label><input class="input" id="bulkCompany" placeholder="输入公司名 → 点按钮"></div>
+        <button class="btn btn-sm" id="btnBulkCo">应用到所有行</button>
+        <div class="field" style="max-width:200px;margin:0"><label>批量改渠道</label><input class="input" id="bulkCarrier" placeholder="如 美国专线"></div>
+        <button class="btn btn-sm" id="btnBulkCa">应用到所有行</button>
+      </div>
       <div style="overflow-x:auto">
       <table class="grid">
-        <thead><tr><th>国家/地区</th><th>来源公司</th><th>渠道</th><th>线路产品</th><th>费率识别结果</th><th>限重</th><th>体积系数</th><th>尺寸/规则</th><th>时效</th><th>处理方式</th></tr></thead>
-        <tbody>${rows||'<tr><td colspan="10"><div class="empty">没有可导入的数据行</div></td></tr>'}</tbody>
+        <thead><tr><th>国家/地区</th><th>来源公司</th><th>渠道</th><th>线路产品</th><th>首重价 / 续重价</th><th>限重</th><th>时效</th><th>识别摘要</th><th>处理</th></tr></thead>
+        <tbody>${rows||'<tr><td colspan="9"><div class="empty">没有可导入的数据行</div></td></tr>'}</tbody>
       </table>
       </div>
-      <div class="row" style="margin-top:16px;justify-content:flex-end">
+      ${coList}
+      <div class="row" style="margin-top:16px;justify-content:flex-end;gap:8px">
         <button class="btn" id="cancelPreview">清空预览</button>
         <button class="btn btn-primary" id="confirmImport" ${state.pendingRows.some(d=>!d.invalid)?'':'disabled'}>确认导入 ${state.pendingRows.filter(d=>!d.invalid).length} 条</button>
       </div>
     </div>`;
   $('#cancelPreview').onclick=()=>{ state.pendingRows=[]; $('#previewArea').innerHTML=''; };
   $('#confirmImport').onclick=confirmImport;
+  $$('.row-edit').forEach(inp=>{
+    inp.addEventListener('input', ()=>{
+      const i=+inp.dataset.i, k=inp.dataset.k;
+      if(state.pendingRows[i]) state.pendingRows[i][k] = inp.value;
+    });
+  });
+  $('#btnBulkCo')?.addEventListener('click', ()=>{
+    const v=$('#bulkCompany').value.trim(); if(!v) return;
+    state.pendingRows.forEach(d=>{ if(!d.invalid) d.company=v; });
+    renderImportPreview(state.lastMap, state.lastHeader);
+  });
+  $('#btnBulkCa')?.addEventListener('click', ()=>{
+    const v=$('#bulkCarrier').value.trim(); if(!v) return;
+    state.pendingRows.forEach(d=>{ if(!d.invalid) d.carrier=v; });
+    renderImportPreview(state.lastMap, state.lastHeader);
+  });
 }
 
 function confirmImport(){
@@ -1020,11 +1056,33 @@ function loadScript(src, timeout=15000){
     document.head.appendChild(s);
   });
 }
-let photoImg='', photoName='', photoOcr='';
+const COMPANY_KEYWORDS = ['诚邮达','优意达','SENSE UNITED','SENSE','云途','燕文','燕航','递四方','4PX','万邑通','皇家物流','冠捷','深圳','广州','上海','环迅','iBuy','速卖通','Shopee','TikTok','Temu','Shein','安骏','三态','宝时达','DHL','FedEx','UPS','USPS'];
+const CARRIER_KEYWORDS = ['航空','空运','海运','水陆路','SAL','包裹','小包','专线','快递','特快','经济','标准','挂号','平邮','E邮宝','ePacket','速卖通','Shopee','TikTok','美森','以星'];
+const COUNTRY_KEYWORDS = ['美国','英国','法国','德国','意大利','西班牙','葡萄牙','荷兰','比利时','瑞士','奥地利','瑞典','挪威','丹麦','芬兰','波兰','捷克','匈牙利','希腊','爱尔兰','俄罗斯','乌克兰','土耳其','埃及','南非','阿联酋','沙特','新加坡','马来西亚','泰国','越南','菲律宾','印尼','澳大利亚','新西兰','日本','韩国','加拿大','墨西哥','巴西','阿根廷','智利','哥伦比亚','秘鲁'];
+function extractMetaFromName(filename){
+  const name = String(filename||'').replace(/\.(xlsx|xls|csv|png|jpg|jpeg|webp|gif)$/i,'').trim();
+  if(!name) return {company:'', carrier:'', country:'', date:''};
+  const parts = name.split(/[-_\s|｜·、,，]+/).map(s=>s.trim()).filter(Boolean);
+  let company='', carrier='', country='', date='';
+  for(const p of parts){
+    const pLower=p.toLowerCase();
+    if(!company && COMPANY_KEYWORDS.some(k=>pLower.includes(k.toLowerCase()))){ company=p; continue; }
+    if(!carrier && CARRIER_KEYWORDS.some(k=>p.includes(k))){ carrier=p; continue; }
+    if(!country && COUNTRY_KEYWORDS.some(k=>p.includes(k))){ country=p; continue; }
+    if(!date && /\d{6,8}/.test(p)){ date=p; continue; }
+  }
+  if(!company && parts.length>=1) company = parts[0];
+  if(!carrier && parts.length>=2) carrier = parts[1];
+  return {company, carrier, country, date};
+}
+function knownCompanies(){ return [...new Set(state.records.map(r=>r.company||'').filter(Boolean))].sort(); }
+
+let photoImg='', photoName='', photoOcr='', photoMeta={company:'', carrier:''};
 
 function renderPhoto(){
+  const companies = knownCompanies();
   $('#main').innerHTML = `
-    <div class="topbar"><h1>图片录入</h1><span class="sub">上传报价截图 → 自动识别文字 → 预览 → 确认导入，全程无需手工填表</span></div>
+    <div class="topbar"><h1>图片录入</h1><span class="sub">选图 → 填公司/渠道（可从文件名自动提取） → OCR → 预览可编辑 → 确认入库</span></div>
     <div class="grid-2">
       <div class="panel">
         <div class="dropzone" id="dzPhoto">
@@ -1037,19 +1095,28 @@ function renderPhoto(){
         </div>
       </div>
       <div class="panel">
-        <h2>识别与录入</h2>
-        <div class="row" style="gap:8px;flex-wrap:wrap">
+        <h2>来源信息（建议先填，OCR 识别不准时会覆盖到所有行）</h2>
+        <div class="row" style="gap:12px;flex-wrap:wrap">
+          <div class="field" style="flex:1;min-width:180px"><label>报价来源公司</label>
+            <input class="input" id="photoCompany" value="${esc(photoMeta.company)}" list="photo-co-list" placeholder="如 诚邮达、优意达">
+          </div>
+          <div class="field" style="flex:1;min-width:180px"><label>渠道（可选）</label>
+            <input class="input" id="photoCarrier" value="${esc(photoMeta.carrier)}" placeholder="如 美国专线、航空小包">
+          </div>
+        </div>
+        ${companies.length?`<datalist id="photo-co-list">${companies.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`:''}
+        <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
           <button class="btn btn-primary" id="btnOcr" ${photoImg?'':'disabled'}>识别图中文字</button>
           <button class="btn" id="btnFromPhoto" ${photoImg?'':'disabled'}>对照图片手工新增</button>
         </div>
         <div class="field" style="margin-top:12px">
-          <label>OCR 原始识别结果（可手工修正后再解析）</label>
-          <textarea class="input" id="ocrText" rows="8" placeholder="点击识别后，图中文字会显示在这里…可手工修正错字，然后点「重新解析」">${esc(photoOcr)}</textarea>
+          <label>OCR 原始识别结果（可手工修正错字）</label>
+          <textarea class="input" id="ocrText" rows="6" placeholder="点击识别后，图中文字会显示在这里…可手工修正错字">${esc(photoOcr)}</textarea>
         </div>
         <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
           <button class="btn btn-sm" id="btnReParse" ${photoOcr?'':'disabled'}>重新解析文字</button>
         </div>
-        <div class="hint" style="margin:10px 0">识别结果可能有误，预览表格里请核对国家、渠道、价格等字段，确认无误再点「确认导入」。</div>
+        <div class="hint" style="margin:10px 0">💡 文件名推荐格式：<code>诚邮达-美国专线-20261202.png</code>，公司/渠道会自动提取。预览表格里可直接点击修改每个字段。</div>
       </div>
     </div>
     <div id="previewArea" style="margin-top:16px"></div>`;
@@ -1061,15 +1128,18 @@ function renderPhoto(){
   dz.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) readPhoto(f); });
   $('#btnOcr').onclick=runOcr;
   $('#btnFromPhoto').onclick=()=>openRecordModal(blankRecord({
-    source:photoName, note:(photoOcr?('图片识别参考：\n'+photoOcr):'')
+    source:photoName, company:$('#photoCompany')?.value||'', carrier:$('#photoCarrier')?.value||'',
+    note:(photoOcr?('图片识别参考：\n'+photoOcr):'')
   }));
   $('#btnReParse').onclick=()=>{
     photoOcr = $('#ocrText').value;
     if(!photoOcr.trim()){ toast('没有可解析的文字','err'); return; }
+    const company=$('#photoCompany').value.trim(), carrier=$('#photoCarrier').value.trim();
     const drafts = parseOcrTextToDrafts(photoOcr);
+    if(company || carrier) drafts.forEach(d=>{ if(company && !d.company) d.company=company; if(carrier && !d.carrier) d.carrier=carrier; });
     if(drafts.length){
       state.pendingRows = drafts;
-      renderImportPreview({country:'国家/地区',company:'报价来源',carrier:'渠道',product:'线路产品',eta:'时效',maxWeight:'限重',volFactor:'体积系数',sizeLimit:'尺寸限制',goodsType:'货物类型',note:'备注'}, '图片识别（手工修正）');
+      renderImportPreview({country:'国家/地区',company:'报价来源',carrier:'渠道',product:'线路产品',eta:'时效',maxWeight:'限重',volFactor:'体积系数',sizeLimit:'尺寸限制',goodsType:'货物类型',note:'备注'}, photoName?'图片：'+photoName:'图片识别');
       toast(`解析成功，共 ${drafts.length} 条报价`);
     } else {
       toast('未能自动提取报价数据，请检查文字内容格式','err');
@@ -1079,7 +1149,11 @@ function renderPhoto(){
 }
 function readPhoto(file){
   const r=new FileReader();
-  r.onload=()=>{ photoImg=r.result; photoName=file.name; photoOcr=''; renderPhoto(); };
+  r.onload=()=>{
+    photoImg=r.result; photoName=file.name; photoOcr='';
+    photoMeta = extractMetaFromName(file.name);
+    renderPhoto();
+  };
   r.readAsDataURL(file);
 }
 async function runOcr(){
@@ -1109,10 +1183,12 @@ async function runOcr(){
   }finally{ btn.disabled=false; btn.textContent='识别图中文字'; }
   if(photoOcr){
     const drafts = parseOcrTextToDrafts(photoOcr);
+    const company=$('#photoCompany')?.value.trim(), carrier=$('#photoCarrier')?.value.trim();
+    if(company || carrier) drafts.forEach(d=>{ if(company && !d.company) d.company=company; if(carrier && !d.carrier) d.carrier=carrier; });
     if(drafts.length){
       state.pendingRows = drafts;
       state.pendingSource = photoName;
-      renderImportPreview({country:'国家/地区',company:'报价来源',carrier:'渠道',product:'线路产品',eta:'时效',maxWeight:'限重',volFactor:'体积系数',sizeLimit:'尺寸限制',goodsType:'货物类型',note:'备注'}, '图片识别');
+      renderImportPreview({country:'国家/地区',company:'报价来源',carrier:'渠道',product:'线路产品',eta:'时效',maxWeight:'限重',volFactor:'体积系数',sizeLimit:'尺寸限制',goodsType:'货物类型',note:'备注'}, '图片：'+photoName);
       setTimeout(()=>document.querySelector('#previewArea')?.scrollIntoView({behavior:'smooth'}),100);
     } else {
       toast('识别到文字但未能自动提取报价数据，请核对后手工填写','err');
